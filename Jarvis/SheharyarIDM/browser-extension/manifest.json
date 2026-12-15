@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "SHEHARYAR IDM — 59 KING Bridge",
+  "version": "0.1.0",
+  "description": "Send directly exposed media URLs to SHEHARYAR IDM. Does not bypass DRM or platform restrictions.",
+  "permissions": [
+    "downloads",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "action": {
+    "default_title": "Send media to SHEHARYAR IDM",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

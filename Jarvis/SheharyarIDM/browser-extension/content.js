@@ -63,3 +63,11 @@
   }
   if (document.readyState==="loading") document.addEventListener("DOMContentLoaded",mount,{once:true}); else mount();
 })();
+chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
+  if(message&&message.type==="GET_MEDIA_URLS"){
+    const urls=[...new Set([...document.querySelectorAll("video,audio")]
+      .map(el=>el.currentSrc||el.src||"")
+      .filter(url=>/^https?:\\/\\//i.test(url)))];
+    sendResponse({urls});
+  }
+});

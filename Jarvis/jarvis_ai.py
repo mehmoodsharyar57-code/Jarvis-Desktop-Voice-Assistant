@@ -242,7 +242,7 @@ class JarvisApp(tk.Tk):
         body.pack(fill="both", expand=True, padx=16, pady=12)
         names = self.advanced_features.FEATURE_NAMES
         for i, name in enumerate(names):
-            status = "سروس شامل" if i in (0,1,2,4,5,8,9,10,11,13,14) else "اختیاری انضمام درکار"
+            status = "سروس شامل" if i in (0,1,2,4,5,6,7,8,9,10,11,13,14) else "اختیاری انضمام درکار"
             tk.Label(body, text=f"{i+1:02d}. {name}  —  {status}", anchor="w",
                      bg="#140b0e", fg="#f3e8d5", padx=12, pady=7).pack(fill="x", pady=2)
         actions = tk.Frame(win, bg="#090608")

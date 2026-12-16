@@ -178,14 +178,14 @@ class JarvisApp(tk.Tk):
         if any(x in q for x in ["ماؤس","mouse","کرسر","cursor","کلک","click","اسکرول","scroll"]):
             px, py = g.position()
             step = 80
-            if any(w in q for w in ["اوپر","up"]): g.moveTo(px, max(0, py-step))
-            elif any(w in q for w in ["نیچے","down"]): g.moveTo(px, py+step)
-            elif any(w in q for w in ["بائیں","left"]): g.moveTo(max(0, px-step), py)
-            elif any(w in q for w in ["دائیں","right"]): g.moveTo(px+step, py)
-            elif any(w in q for w in ["ڈبل","double"]): g.doubleClick()
+            if any(w in q for w in ["ڈبل","double"]): g.doubleClick()
             elif any(w in q for w in ["دائیں کلک","right click"]): g.rightClick()
             elif any(w in q for w in ["اسکرول اوپر","scroll up"]): g.scroll(5)
             elif any(w in q for w in ["اسکرول نیچے","scroll down"]): g.scroll(-5)
+            elif any(w in q for w in ["اوپر","up"]): g.moveTo(px, max(0, py-step))
+            elif any(w in q for w in ["نیچے","down"]): g.moveTo(px, py+step)
+            elif any(w in q for w in ["بائیں","left"]): g.moveTo(max(0, px-step), py)
+            elif any(w in q for w in ["دائیں","right"]): g.moveTo(px+step, py)
             elif any(w in q for w in ["کلک","click"]): g.click()
             else:
                 self.say("ماؤس کا حکم واضح نہیں۔ کہیں: ماؤس اوپر، نیچے، بائیں، دائیں، کلک یا ڈبل کلک۔")

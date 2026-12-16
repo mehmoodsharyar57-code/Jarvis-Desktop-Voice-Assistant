@@ -185,7 +185,7 @@ class JarvisApp(tk.Tk):
         for label,cmd in [("System Info",self.refresh_health),("Calculator",lambda:self.launch_system_tool("calc")),
                           ("Notepad",lambda:self.launch_system_tool("notepad")),("Task Manager",self.show_task_manager),
                           ("Copy File",self.copy_file),("Add App / Website",self.universal_connect),
-                          ("Improve Jarvis",self.code_lab),("Advanced Features",self.open_advanced_features),("Check Updates",self.check_for_updates)]:
+                          ("Improve Jarvis",self.code_lab),("Advanced Features",self.open_advanced_features),("Voice / Repair / Update",self.open_voice_repair_update),("Check Updates",self.check_for_updates)]:
             ttk.Button(toolsbar,text=label,command=cmd).pack(side="left",expand=True,fill="x",padx=2)
         # Right side live settings cards
         right=tk.Frame(body,bg="#050609"); right.grid(row=0,column=2,sticky="nsew")
@@ -276,6 +276,118 @@ class JarvisApp(tk.Tk):
                           ("Clipboard پڑھیں", clipboard), ("Offline Mode تبدیل کریں", toggle_offline)]:
             ttk.Button(actions, text=label, command=fn).pack(side="left", expand=True, fill="x", padx=4)
         ttk.Button(win, text="Close", command=win.destroy).pack(pady=(0,12))
+
+
+    def open_voice_repair_update(self):
+        if not self.advanced_features:
+            messagebox.showerror("59 KING", "Advanced services لوڈ نہیں ہوئے۔")
+            return
+        win = tk.Toplevel(self)
+        win.title("59 KING — Voice Authentication / Auto Repair / Self Update")
+        win.geometry("760x650")
+        win.configure(bg="#090608")
+        tk.Label(win, text="VOICE AUTHENTICATION • AUTO ERROR REPAIR • SELF UPDATE",
+                 bg="#090608", fg="#f3d58d", font=("Segoe UI", 14, "bold"),
+                 wraplength=700).pack(pady=14)
+        tk.Label(win, text="وائس پروفائل صرف تجرباتی مقامی شناخت ہے؛ اسے ونڈوز پاس ورڈ یا حقیقی سکیورٹی لاک کا متبادل نہ سمجھیں۔",
+                 bg="#090608", fg="#e9dfcf", wraplength=700).pack(pady=5)
+
+        voice = tk.LabelFrame(win, text="Voice Authentication", bg="#100b0e", fg="#f3d58d")
+        voice.pack(fill="x", padx=14, pady=8)
+        def enroll_voice():
+            if not messagebox.askyesno("اجازت", "مائیکروفون سے آپ کی آواز کے تین نمونے ریکارڈ ہوں گے۔ جاری رکھیں؟", parent=win):
+                return
+            def work():
+                try:
+                    self.advanced_features.voice_auth.enroll()
+                    self.after(0, lambda: messagebox.showinfo("Voice", "آواز کا مقامی پروفائل محفوظ ہو گیا۔", parent=win))
+                except Exception as exc:
+                    self.advanced_features.errors.record("voice-enroll", exc)
+                    self.after(0, lambda e=str(exc): messagebox.showerror("Voice", e, parent=win))
+            threading.Thread(target=work, daemon=True).start()
+        def verify_voice():
+            if not messagebox.askyesno("اجازت", "مائیکروفون سے آواز کا نمونہ لیا جائے گا؟", parent=win):
+                return
+            def work():
+                try:
+                    result = self.advanced_features.voice_auth.verify()
+                    msg = "آواز مل گئی" if result["matched"] else "آواز میچ نہیں ہوئی"
+                    self.after(0, lambda: messagebox.showinfo("Voice Authentication", f"{msg}\nاسکور: {result['score']}", parent=win))
+                except Exception as exc:
+                    self.advanced_features.errors.record("voice-verify", exc)
+                    self.after(0, lambda e=str(exc): messagebox.showerror("Voice", e, parent=win))
+            threading.Thread(target=work, daemon=True).start()
+        ttk.Button(voice, text="اپنی آواز رجسٹر کریں", command=enroll_voice).pack(side="left", padx=8, pady=8)
+        ttk.Button(voice, text="آواز کی تصدیق کریں", command=verify_voice).pack(side="left", padx=8, pady=8)
+
+        repair = tk.LabelFrame(win, text="Smart Error Detection / Auto Error Repair", bg="#100b0e", fg="#f3d58d")
+        repair.pack(fill="x", padx=14, pady=8)
+        def inspect_errors():
+            lines = self.advanced_features.auto_repair.inspect()
+            messagebox.showinfo("Error Log", "\n".join(lines[-60:]) or "ابھی کوئی ایرر لاگ نہیں ہے۔", parent=win)
+        def reviewed_repair():
+            target = filedialog.askopenfilename(parent=win, title="Python فائل منتخب کریں", filetypes=[("Python files", "*.py")])
+            if not target: return
+            try:
+                original = Path(target).read_text(encoding="utf-8")
+            except Exception as exc:
+                messagebox.showerror("Repair", str(exc), parent=win); return
+            editor = tk.Toplevel(win)
+            editor.title("Reviewed Repair")
+            editor.geometry("850x600")
+            tk.Label(editor, text="AI یا developer سے درست کیا ہوا مکمل Python کوڈ یہاں پیسٹ کریں؛ لاگو کرنے سے پہلے syntax چیک اور backup بنے گا۔",
+                     wraplength=800).pack(padx=10, pady=8)
+            box = tk.Text(editor, wrap="none", font=("Consolas", 9))
+            box.pack(fill="both", expand=True, padx=10, pady=8)
+            box.insert("1.0", original)
+            def apply():
+                replacement = box.get("1.0", "end-1c")
+                try:
+                    self.advanced_features.auto_repair.validate_python(replacement)
+                    if not messagebox.askyesno("تصدیق", "کیا syntax چیک شدہ تبدیلی لاگو کرنی ہے؟ اصل فائل کا backup بنے گا۔", parent=editor):
+                        return
+                    backup = self.advanced_features.auto_repair.apply_reviewed_python(target, replacement)
+                    messagebox.showinfo("Repair", "تبدیلی لاگو ہو گئی۔ Backup: " + backup, parent=editor)
+                    editor.destroy()
+                except Exception as exc:
+                    messagebox.showerror("Repair", str(exc), parent=editor)
+            ttk.Button(editor, text="Syntax چیک اور لاگو کریں", command=apply).pack(pady=8)
+        ttk.Button(repair, text="ایرر لاگ دیکھیں", command=inspect_errors).pack(side="left", padx=8, pady=8)
+        ttk.Button(repair, text="Reviewed Python Repair", command=reviewed_repair).pack(side="left", padx=8, pady=8)
+
+        update = tk.LabelFrame(win, text="Verified Self-Update", bg="#100b0e", fg="#f3d58d")
+        update.pack(fill="x", padx=14, pady=8)
+        url_var = tk.StringVar()
+        hash_var = tk.StringVar()
+        tk.Label(update, text="HTTPS update file URL", bg="#100b0e", fg="#e9dfcf").pack(anchor="w", padx=8)
+        url_entry = ttk.Entry(update, textvariable=url_var)
+        url_entry.pack(fill="x", padx=8, pady=3)
+        self.add_paste_support(url_entry)
+        tk.Label(update, text="SHA-256 (64 hexadecimal characters)", bg="#100b0e", fg="#e9dfcf").pack(anchor="w", padx=8)
+        hash_entry = ttk.Entry(update, textvariable=hash_var)
+        hash_entry.pack(fill="x", padx=8, pady=3)
+        self.add_paste_support(hash_entry)
+        def download_update():
+            url, digest = url_var.get().strip(), hash_var.get().strip()
+            if not url or not digest:
+                messagebox.showwarning("Update", "URL اور SHA-256 دونوں درکار ہیں۔", parent=win); return
+            destination = filedialog.asksaveasfilename(parent=win, title="Verified update محفوظ کریں", defaultextension=".zip",
+                                                       filetypes=[("Update package", "*.zip *.exe"), ("All files", "*.*")])
+            if not destination: return
+            if not messagebox.askyesno("اجازت", "اپ ڈیٹ ڈاؤنلوڈ کر کے SHA-256 سے تصدیق کرنی ہے؟ انسٹال خودکار نہیں ہوگا۔", parent=win):
+                return
+            def work():
+                try:
+                    result = self.advanced_features.self_updater.download_verified(url, digest, destination)
+                    self.after(0, lambda: messagebox.showinfo("Update", "فائل کی SHA-256 تصدیق کامیاب۔\n" + result, parent=win))
+                except Exception as exc:
+                    self.advanced_features.errors.record("self-update", exc)
+                    self.after(0, lambda e=str(exc): messagebox.showerror("Update", e, parent=win))
+            threading.Thread(target=work, daemon=True).start()
+        ttk.Button(update, text="محفوظ طریقے سے اپ ڈیٹ ڈاؤنلوڈ کریں", command=download_update).pack(padx=8, pady=8)
+        tk.Label(win, text="نوٹ: خودکار AI کوڈ لکھنا/خود انسٹال ہونا ابھی فعال نہیں؛ مرمت میں آپ کی منظوری اور اپ ڈیٹ میں معتبر SHA-256 لازمی ہے۔",
+                 bg="#090608", fg="#e9dfcf", wraplength=700).pack(pady=12)
+        ttk.Button(win, text="Close", command=win.destroy).pack(pady=8)
 
     def open_advanced_control_center(self):
         if AdvancedControlCenter is None:

@@ -65,36 +65,146 @@ class JarvisApp(tk.Tk):
         self.after(1500, self.refresh_health)
 
     def _build(self):
-        head=tk.Frame(self,bg=BLUE,height=82); head.pack(fill="x")
-        tk.Label(head,text="♛  SHEHARYAR JARVIS AI",bg=BLUE,fg="white",font=("Segoe UI",22,"bold")).pack(side="left",padx=20,pady=12)
-        tk.Label(head,text="59 KING EDITION  •  DESKTOP CONTROL",bg=BLUE,fg=CYAN,font=("Segoe UI",10,"bold")).pack(side="left",padx=10)
-        body=tk.Frame(self,bg=BG); body.pack(fill="both",expand=True,padx=14,pady=14)
-        left=tk.Frame(body,bg="#25191a",width=235); left.pack(side="left",fill="y",padx=(0,12))
-        tk.Label(left,text="SYSTEM STATUS",bg="#102c55",fg=CYAN,font=("Segoe UI",11,"bold")).pack(anchor="w",padx=14,pady=(16,8))
-        self.health=tk.StringVar(value="چیک ہو رہا ہے...")
-        tk.Label(left,textvariable=self.health,bg="#102c55",fg="white",justify="left",wraplength=205,font=("Segoe UI",10)).pack(anchor="w",padx=14)
-        ttk.Button(left,text="Refresh system status",command=self.refresh_health).pack(fill="x",padx=12,pady=12)
-        tk.Label(left,text="QUICK ACTIONS",bg="#102c55",fg=CYAN,font=("Segoe UI",11,"bold")).pack(anchor="w",padx=14,pady=(12,8))
-        for label,cmd in [("Open YouTube",lambda:self.open_url("https://www.youtube.com")),("Open Chrome",self.open_chrome),("Choose file to copy",self.copy_file),("Copy to USB",self.copy_to_usb),("Take screenshot",self.screenshot)]:
-            ttk.Button(left,text=label,command=cmd).pack(fill="x",padx=12,pady=4)
-        right=tk.Frame(body,bg="#15191f"); right.pack(side="left",fill="both",expand=True)
-        tk.Label(right,text="JARVIS COMMAND CENTER",bg="#f4f7fb",fg=BLUE,font=("Segoe UI",15,"bold")).pack(anchor="w",padx=16,pady=(14,4))
-        self.log=tk.Text(right,height=20,wrap="word",font=("Segoe UI",10),bg="#0b0e12",fg="#edf2f7",relief="flat")
-        self.log.pack(fill="both",expand=True,padx=14,pady=8)
-        row=tk.Frame(right,bg="#f4f7fb"); row.pack(fill="x",padx=14,pady=(0,8))
+        # 59 KING futuristic dashboard inspired by the supplied reference.
+        self.title(APP)
+        self.geometry("1500x900")
+        self.minsize(1120, 720)
+        self.configure(bg="#050609")
+        style = ttk.Style(self)
+        try: style.theme_use("clam")
+        except Exception: pass
+        style.configure("TButton", background="#171014", foreground="#f6e6c0",
+                        bordercolor="#8e171d", lightcolor="#8e171d", darkcolor="#080609",
+                        padding=(10, 7), font=("Segoe UI", 9, "bold"))
+        style.map("TButton", background=[("active", "#64131a")],
+                  foreground=[("active", "#ffffff")])
+        style.configure("TEntry", fieldbackground="#100d10", foreground="#ffffff",
+                        insertcolor="#f7d98a", bordercolor="#7b2027", padding=8)
+        style.configure("TCombobox", fieldbackground="#100d10", foreground="#ffffff",
+                        background="#211216", arrowcolor="#f4cf79")
+        style.configure("Treeview", background="#100d10", foreground="#f4e8d0",
+                        fieldbackground="#100d10", rowheight=27)
+        style.configure("Treeview.Heading", background="#351117", foreground="#f4cf79")
+        gold="#f3d58d"; red="#d71920"; panel="#100b0e"; muted="#bba98c"
+        outer=tk.Frame(self,bg="#050609"); outer.pack(fill="both",expand=True)
+        header=tk.Frame(outer,bg="#090608",height=92,highlightbackground="#71151b",highlightthickness=1)
+        header.pack(fill="x"); header.pack_propagate(False)
+        brand=tk.Frame(header,bg="#090608"); brand.pack(side="left",padx=22)
+        tk.Label(brand,text="◉",bg="#090608",fg=red,font=("Segoe UI Symbol",38,"bold")).pack(side="left",padx=(0,14))
+        tk.Label(brand,text="SHEHARYAR\nJARVIS AI",bg="#090608",fg=gold,justify="left",
+                 font=("Segoe UI",19,"bold")).pack(side="left")
+        tk.Label(header,text="♛  59 KING  EDITION",bg="#090608",fg=gold,
+                 font=("Segoe UI",17,"bold")).pack(side="left",expand=True)
+        self.top_status=tk.Label(header,text="●  JARVIS ONLINE",bg="#090608",fg="#39e879",
+                                 font=("Segoe UI",11,"bold"),padx=18)
+        self.top_status.pack(side="right",padx=18)
+        body=tk.Frame(outer,bg="#050609"); body.pack(fill="both",expand=True,padx=12,pady=10)
+        body.grid_columnconfigure(0,minsize=220,weight=0)
+        body.grid_columnconfigure(1,weight=1,minsize=470)
+        body.grid_columnconfigure(2,minsize=310,weight=0)
+        body.grid_rowconfigure(0,weight=1)
+        # Left navigation
+        left=tk.Frame(body,bg="#0c080a",highlightbackground="#68151b",highlightthickness=1)
+        left.grid(row=0,column=0,sticky="nsew",padx=(0,10))
+        tk.Label(left,text="59 KING CONTROL",bg="#0c080a",fg=gold,font=("Segoe UI",12,"bold")).pack(anchor="w",padx=16,pady=(18,12))
+        nav_items=[("⌂","Home",lambda:self.refresh_health()),("♬","AI Chat",lambda:self.command_entry.focus_set()),
+                   ("♩","Voice Assistant",self.listen_voice),("♧","AI Connections",self.open_settings),
+                   ("⬡","Plugins",self.open_plugin_store),("▧","Media",lambda:self.open_url("https://www.youtube.com")),
+                   ("⚒","Tools",self.code_lab),("?","Help",lambda:self.say("میں حاضر ہوں۔ نیچے کمانڈ باکس میں اپنا حکم لکھیں۔"))]
+        for ico,label,cmd in nav_items:
+            b=tk.Button(left,text=f"{ico}   {label}",command=cmd,anchor="w",bg="#100b0e",fg="#f3e8d5",
+                        activebackground="#67131a",activeforeground="white",relief="flat",
+                        font=("Segoe UI",11,"bold"),padx=14,pady=11,highlightthickness=1,
+                        highlightbackground="#351117")
+            b.pack(fill="x",padx=10,pady=4)
+        tk.Frame(left,bg="#57151b",height=1).pack(fill="x",padx=14,pady=12)
+        tk.Label(left,text="♛\n59 KING",bg="#0c080a",fg=gold,font=("Segoe UI",20,"bold")).pack(pady=(8,2))
+        tk.Label(left,text="AI STATUS   ● READY",bg="#0c080a",fg="#39e879",font=("Segoe UI",9,"bold")).pack(pady=4)
+        self.health=tk.StringVar(value="سسٹم کی معلومات لوڈ ہو رہی ہیں...")
+        tk.Label(left,textvariable=self.health,bg="#0c080a",fg=muted,justify="left",
+                 wraplength=190,font=("Segoe UI",9)).pack(anchor="w",padx=14,pady=12)
+        ttk.Button(left,text="Refresh system status",command=self.refresh_health).pack(fill="x",padx=12,pady=10)
+        # Center reactor and command panel
+        center=tk.Frame(body,bg="#08070a",highlightbackground="#68151b",highlightthickness=1)
+        center.grid(row=0,column=1,sticky="nsew",padx=(0,10))
+        tk.Label(center,text="S H E H A R Y A R",bg="#08070a",fg=gold,font=("Segoe UI",14,"bold")).pack(pady=(24,0))
+        tk.Label(center,text="JARVIS AI",bg="#08070a",fg="#f3d58d",font=("Segoe UI",34,"bold")).pack(pady=(0,0))
+        tk.Label(center,text="5 9   K I N G   E D I T I O N",bg="#08070a",fg=red,font=("Segoe UI",11,"bold")).pack(pady=(0,8))
+        reactor=tk.Canvas(center,height=330,bg="#08070a",highlightthickness=0)
+        reactor.pack(fill="x",padx=12)
+        reactor.update_idletasks()
+        cx=310; cy=160
+        for r,col,w in [(132,"#5d141a",3),(116,"#c51c24",3),(99,"#6e1a22",2),(80,"#e32a31",4),(62,"#7ccfff",5),(44,"#b5eaff",4),(25,"#ffffff",2)]:
+            reactor.create_oval(cx-r,cy-r,cx+r,cy+r,outline=col,width=w)
+        reactor.create_oval(cx-18,cy-18,cx+18,cy+18,fill="#ffffff",outline="#bdeaff",width=4)
+        for i in range(48):
+            import math
+            ang=i*math.pi/24
+            x1=cx+137*math.cos(ang); y1=cy+137*math.sin(ang)
+            x2=cx+149*math.cos(ang); y2=cy+149*math.sin(ang)
+            reactor.create_line(x1,y1,x2,y2,fill=red,width=2)
+        wave=[]
+        for x in range(0,621,5):
+            import math
+            wave.append((x,cy+int(17*math.sin(x/13)*math.exp(-abs(x-310)/170))))
+        for p1,p2 in zip(wave,wave[1:]):
+            reactor.create_line(p1[0],p1[1],p2[0],p2[1],fill="#ff333b",width=2)
+        # Activity log remains available for all existing assistant features.
+        logbox=tk.Frame(center,bg="#0b080a"); logbox.pack(fill="both",expand=True,padx=18,pady=(0,8))
+        tk.Label(logbox,text="JARVIS COMMAND CENTER  •  ACTIVITY",bg="#0b080a",fg=gold,
+                 font=("Segoe UI",10,"bold")).pack(anchor="w",pady=(4,3))
+        self.log=tk.Text(logbox,height=7,wrap="word",font=("Consolas",9),bg="#09090c",fg="#e9e4dc",
+                         insertbackground=gold,relief="flat",highlightthickness=1,highlightbackground="#471219")
+        self.log.pack(fill="both",expand=True)
+        cmdrow=tk.Frame(center,bg="#12090d",highlightbackground="#a51a23",highlightthickness=1)
+        cmdrow.pack(fill="x",padx=18,pady=(4,12))
         self.command=tk.StringVar()
-        ent=ttk.Entry(row,textvariable=self.command,font=("Segoe UI",11)); self.add_paste_support(ent); ent.pack(side="left",fill="x",expand=True,ipady=7)
-        ent.bind("<Return>",lambda e:self.run_command())
-        ttk.Button(row,text="Run command",command=self.run_command).pack(side="left",padx=6)
-        ttk.Button(row,text="🎙 Voice",command=self.listen_voice).pack(side="left")
-        ttk.Button(row,text="⚙ AI / Plugins",command=self.open_settings).pack(side="left",padx=6)
-        ttk.Button(row,text="🔌 Connect",command=self.universal_connect).pack(side="left",padx=3)
-        ttk.Button(row,text="🧠 Code Lab",command=self.code_lab).pack(side="left",padx=3)
-        ttk.Button(row,text="🎨 Theme",command=self.customize_interface).pack(side="left",padx=3)
-        tk.Label(right,text="ماؤس: کلک، ڈبل کلک، دائیں کلک، اوپر/نیچے/بائیں/دائیں | کی بورڈ: لکھو ...، انٹر، کاپی، پیسٹ، سب منتخب",bg="#f4f7fb",fg="#aeb8c4",font=("Segoe UI",9)).pack(anchor="w",padx=16,pady=(0,8))
-        tk.Label(right,text="مثال: یوٹیوب کھولو | گوگل پر موسم تلاش کرو | سسٹم رپورٹ | اسکرین شاٹ",bg="#f4f7fb",fg="#52657d",font=("Segoe UI",9)).pack(anchor="w",padx=16,pady=(0,12))
-        self.status=tk.StringVar(value="Ready • Local desktop assistant")
-        tk.Label(self,textvariable=self.status,bg=BLUE,fg="white",anchor="w",padx=12,pady=7).pack(fill="x")
+        self.command_entry=ttk.Entry(cmdrow,textvariable=self.command,font=("Segoe UI",12))
+        self.add_paste_support(self.command_entry)
+        self.command_entry.pack(side="left",fill="x",expand=True,padx=8,pady=8)
+        self.command_entry.bind("<Return>",lambda e:self.run_command())
+        ttk.Button(cmdrow,text="➤ SEND",command=self.run_command).pack(side="right",padx=7,pady=5)
+        quick=tk.Frame(center,bg="#08070a"); quick.pack(fill="x",padx=18,pady=(0,14))
+        for label,cmd in [("🎙 Voice",self.listen_voice),("💬 AI Chat",lambda:self.command_entry.focus_set()),
+                          ("🌐 Web Search",lambda:self.open_url("https://www.google.com")),
+                          ("🧩 Plugins",self.open_plugin_store),("⚙ Settings",self.open_settings)]:
+            ttk.Button(quick,text=label,command=cmd).pack(side="left",expand=True,fill="x",padx=3)
+        # Right side live settings cards
+        right=tk.Frame(body,bg="#050609"); right.grid(row=0,column=2,sticky="nsew")
+        def card(title):
+            box=tk.Frame(right,bg=panel,highlightbackground="#7c1a22",highlightthickness=1)
+            box.pack(fill="x",pady=(0,10))
+            tk.Label(box,text=title,bg="#1a0d11",fg=gold,anchor="w",font=("Segoe UI",11,"bold"),
+                     padx=12,pady=8).pack(fill="x")
+            return box
+        ai=card("🔗  AI CONNECTION")
+        provider=tk.StringVar(value=self.settings.get("provider","OpenAI / ChatGPT"))
+        tk.Label(ai,text="Provider",bg=panel,fg=gold).pack(anchor="w",padx=12,pady=(9,2))
+        ttk.Combobox(ai,textvariable=provider,values=["OpenAI / ChatGPT","Google Gemini","Custom OpenAI-compatible"],
+                     state="readonly").pack(fill="x",padx=12)
+        tk.Label(ai,text="API KEY",bg=panel,fg=gold).pack(anchor="w",padx=12,pady=(8,2))
+        self.api_preview=tk.StringVar(value="••••••••••••••••" if self.settings.get("api_key") else "Not configured — open Settings")
+        tk.Label(ai,textvariable=self.api_preview,bg="#09080a",fg="#c9c2b7",anchor="w",
+                 padx=8,pady=7).pack(fill="x",padx=12)
+        ttk.Button(ai,text="Test / Configure Connection",command=self.open_settings).pack(fill="x",padx=12,pady=10)
+        voice=card("🎙  VOICE ASSISTANT")
+        tk.Label(voice,text="Voice Output: Windows system voice",bg=panel,fg="#e9dfcf").pack(anchor="w",padx=12,pady=(10,4))
+        ttk.Button(voice,text="▶  Test Jarvis Voice",command=lambda:self.say("السلام علیکم! جاروِس کی آواز کا ٹیسٹ ہے۔")).pack(fill="x",padx=12,pady=5)
+        ttk.Button(voice,text="🎤  Start Listening",command=self.listen_voice).pack(fill="x",padx=12,pady=(3,10))
+        plugins=card("🧩  PLUGINS & QUICK LINKS")
+        for label,url in [("▶ YouTube","https://www.youtube.com"),("◎ Web Search","https://www.google.com"),
+                          ("▣ Google Drive","https://drive.google.com"),("＋ More Plugins",None)]:
+            fn=self.open_plugin_store if url is None else lambda u=url:self.open_url(u)
+            ttk.Button(plugins,text=label,command=fn).pack(fill="x",padx=12,pady=4)
+        ttk.Button(right,text="⚒  Code Lab",command=self.code_lab).pack(fill="x",pady=3)
+        ttk.Button(right,text="🎨  Change Theme",command=self.customize_interface).pack(fill="x",pady=3)
+        status=tk.Frame(outer,bg="#090608",highlightbackground="#75171d",highlightthickness=1)
+        status.pack(fill="x")
+        self.status=tk.StringVar(value="READY  •  SHEHARYAR JARVIS AI — 59 KING EDITION")
+        tk.Label(status,textvariable=self.status,bg="#090608",fg=gold,anchor="w",
+                 font=("Segoe UI",9,"bold"),padx=14,pady=8).pack(side="left",fill="x",expand=True)
+        tk.Label(status,text="CPU / RAM MONITOR  •  v1.0",bg="#090608",fg=muted,
+                 font=("Segoe UI",9)).pack(side="right",padx=14)
 
     def add_paste_support(self, widget):
         """Reliable clipboard paste for Tk/ttk single-line input fields."""

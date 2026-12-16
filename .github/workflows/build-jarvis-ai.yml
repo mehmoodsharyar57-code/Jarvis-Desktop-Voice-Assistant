@@ -21,7 +21,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-jarvis.txt
       - name: Validate Python syntax
-        run: python -m compileall -q Jarvis/jarvis_ai.py
+        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/advanced_control_center.py
       - name: Build standalone EXE
         run: pyinstaller --noconfirm --clean --windowed --onefile --name "SHEHARYAR-JARVIS-AI-59-KING" Jarvis/jarvis_ai.py
       - name: Package Windows ZIP
@@ -35,7 +35,7 @@ jobs:
           Run SHEHARYAR-JARVIS-AI-59-KING.exe on Windows 10/11.
           Features: voice input, speech output, mouse and keyboard commands,
           ChatGPT/OpenAI, Google Gemini, custom AI providers, universal app/website connector,
-          AI Code Lab for reviewed code-improvement proposals, and theme preferences.
+          AI Code Lab for reviewed code-improvement proposals, additive Advanced Control Center, file and folder tools, plugin manager, settings/plugin backup and restore, release download with optional SHA-256 verification, and permission-based screen capture.
           Open AI / Plugins in the app to enter your own provider and API key.
           API keys are stored locally in your Windows user profile.
           AI providers require internet access and may charge for API usage.

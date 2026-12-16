@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 import platform
 import socket
+import json
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from pathlib import Path
@@ -39,6 +40,15 @@ class JarvisApp(tk.Tk):
         self.minsize(820, 570)
         self.configure(bg=BG)
         self.engine = None
+        self.config_path = Path(os.getenv("APPDATA", str(Path.home()))) / "SheharyarJarvis" / "settings.json"
+        self.config_path.parent.mkdir(parents=True, exist_ok=True)
+        self.settings = {"provider":"OpenAI / ChatGPT","api_key":"","model":"gpt-4o-mini","base_url":"https://api.openai.com/v1","enabled":True}
+        try:
+            if self.config_path.exists():
+                self.settings.update(json.loads(self.config_path.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+        self.chat_history = []
         try:
             import pyautogui
             self.gui = pyautogui
@@ -76,6 +86,7 @@ class JarvisApp(tk.Tk):
         ent.bind("<Return>",lambda e:self.run_command())
         ttk.Button(row,text="Run command",command=self.run_command).pack(side="left",padx=6)
         ttk.Button(row,text="🎙 Voice",command=self.listen_voice).pack(side="left")
+        ttk.Button(row,text="⚙ AI / Plugins",command=self.open_settings).pack(side="left",padx=6)
         tk.Label(right,text="ماؤس: کلک، ڈبل کلک، دائیں کلک، اوپر/نیچے/بائیں/دائیں | کی بورڈ: لکھو ...، انٹر، کاپی، پیسٹ، سب منتخب",bg="#f4f7fb",fg="#52657d",font=("Segoe UI",9)).pack(anchor="w",padx=16,pady=(0,8))
         tk.Label(right,text="مثال: یوٹیوب کھولو | گوگل پر موسم تلاش کرو | سسٹم رپورٹ | اسکرین شاٹ",bg="#f4f7fb",fg="#52657d",font=("Segoe UI",9)).pack(anchor="w",padx=16,pady=(0,12))
         self.status=tk.StringVar(value="Ready • Local desktop assistant")
@@ -254,7 +265,108 @@ class JarvisApp(tk.Tk):
             self.say("میں شیہریار جاروِس ہوں، آپ کا ڈیسک ٹاپ اسسٹنٹ۔")
         elif any(x in q for x in ["وقت کیا","ٹائم","time"]):
             self.say("اس وقت " + datetime.now().strftime("%I:%M %p") + " ہو رہے ہیں۔")
-        else:self.say("میں نے آپ کی بات سنی، لیکن مکمل AI گفتگو والا ماڈل ابھی منسلک نہیں۔ آپ ماؤس، کی بورڈ یا دستیاب ڈیسک ٹاپ کمانڈ دے سکتے ہیں۔")
+        else:
+            self.ask_ai(q)
+
+    def open_settings(self):
+        win=tk.Toplevel(self); win.title("AI Providers & Plugins"); win.geometry("510x440"); win.configure(bg="#f4f7fb"); win.transient(self); win.grab_set()
+        tk.Label(win,text="AI PROVIDER / PLUGIN SETTINGS",bg="#f4f7fb",fg=BLUE,font=("Segoe UI",14,"bold")).pack(anchor="w",padx=18,pady=16)
+        provider=tk.StringVar(value=self.settings.get("provider","OpenAI / ChatGPT"))
+        model=tk.StringVar(value=self.settings.get("model","gpt-4o-mini"))
+        key=tk.StringVar(value=self.settings.get("api_key",""))
+        base=tk.StringVar(value=self.settings.get("base_url","https://api.openai.com/v1"))
+        enabled=tk.BooleanVar(value=self.settings.get("enabled",True))
+        def field(label,var,show=None):
+            tk.Label(win,text=label,bg="#f4f7fb",fg="#203653").pack(anchor="w",padx=20,pady=(7,2))
+            e=ttk.Entry(win,textvariable=var,show=show); e.pack(fill="x",padx=20); return e
+        tk.Label(win,text="AI سروس منتخب کریں",bg="#f4f7fb",fg="#203653").pack(anchor="w",padx=20,pady=(4,2))
+        ttk.Combobox(win,textvariable=provider,values=["OpenAI / ChatGPT","Google Gemini","Custom OpenAI-compatible"],state="readonly").pack(fill="x",padx=20)
+        field("Model (مثلاً gpt-4o-mini یا gemini-2.0-flash)",model)
+        field("API Key (آپ کی اپنی Key)",key,"*")
+        field("API Base URL (Custom کے لیے)",base)
+        ttk.Checkbutton(win,text="AI گفتگو فعال رکھیں",variable=enabled).pack(anchor="w",padx=20,pady=12)
+        tk.Label(win,text="نوٹ: API Key اسی کمپیوٹر کی مقامی settings فائل میں محفوظ ہوگی۔ اسے کسی کے ساتھ شیئر نہ کریں۔ API استعمال پر چارجز لگ سکتے ہیں۔",bg="#f4f7fb",fg="#52657d",wraplength=460,justify="left").pack(padx=20,pady=5)
+        def save():
+            self.settings={"provider":provider.get(),"model":model.get().strip(),"api_key":key.get().strip(),"base_url":base.get().strip().rstrip("/"),"enabled":enabled.get()}
+            try:self.config_path.write_text(json.dumps(self.settings,ensure_ascii=False,indent=2),encoding="utf-8")
+            except Exception as e:messagebox.showerror("Settings",str(e)); return
+            self.chat_history=[]; self.say("AI فراہم کنندہ کی سیٹنگ محفوظ ہو گئی۔"); win.destroy()
+        ttk.Button(win,text="Save settings",command=save).pack(pady=12)
+
+    def ask_ai(self, user_text):
+        if not self.settings.get("enabled") or not self.settings.get("api_key"):
+            self.say("قدرتی AI گفتگو کے لیے AI / Plugins کھولیں، ChatGPT یا Gemini منتخب کریں اور اپنی API Key درج کریں۔")
+            return
+        self.status.set("AI سوچ رہا ہے...")
+        self.log_line("JARVIS: آپ کی بات سمجھ رہا ہوں...")
+        def worker():
+            try:
+                provider=self.settings.get("provider","OpenAI / ChatGPT")
+                model=self.settings.get("model","gpt-4o-mini")
+                key=self.settings.get("api_key","")
+                system=("You are SHEHARYAR JARVIS, a helpful desktop assistant. Understand Urdu, Roman Urdu, Punjabi and English. "
+                "Return ONLY JSON with keys reply and action. For ordinary conversation action=null. "
+                "Allowed actions: mouse_move with direction right/left/up/down; mouse_click with button left/right/double; "
+                "mouse_scroll with direction up/down; key_press with key enter/esc/tab/space; hotkey with keys array limited to ctrl+c,ctrl+v,ctrl+a,ctrl+s,alt+left; "
+                "type_text with text. Never invent an action outside this allowlist. If the user asks to delete files, send messages, make purchases, shut down, or perform risky changes, do not execute; ask for confirmation in reply.")
+                history=self.chat_history[-10:]
+                if provider=="Google Gemini":
+                    contents=[]
+                    for item in history:
+                        contents.append({"role":"user" if item["role"]=="user" else "model","parts":[{"text":item["content"]}]})
+                    contents.append({"role":"user","parts":[{"text":user_text}]})
+                    payload={"system_instruction":{"parts":[{"text":system}]},"contents":contents,"generationConfig":{"temperature":0.3}}
+                    url="https://generativelanguage.googleapis.com/v1beta/models/"+urllib.parse.quote(model,safe="") + ":generateContent?key="+urllib.parse.quote(key)
+                    req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"},method="POST")
+                    with urllib.request.urlopen(req,timeout=45) as resp:data=json.loads(resp.read().decode())
+                    answer=data["candidates"][0]["content"]["parts"][0]["text"]
+                else:
+                    base=self.settings.get("base_url","https://api.openai.com/v1")
+                    payload={"model":model,"messages":[{"role":"system","content":system}]+history+[{"role":"user","content":user_text}],"temperature":0.3}
+                    req=urllib.request.Request(base+"/chat/completions",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json","Authorization":"Bearer "+key},method="POST")
+                    with urllib.request.urlopen(req,timeout=45) as resp:data=json.loads(resp.read().decode())
+                    answer=data["choices"][0]["message"]["content"]
+                start=answer.find("{"); end=answer.rfind("}")
+                result=json.loads(answer[start:end+1]) if start>=0 and end>start else {"reply":answer,"action":None}
+                self.chat_history.extend([{"role":"user","content":user_text},{"role":"assistant","content":answer}])
+                self.after(0,lambda:self.handle_ai_result(result))
+            except Exception as e:
+                self.after(0,lambda:self.say("AI رابطہ ناکام ہوا: "+str(e)))
+            finally:self.after(0,lambda:self.status.set("Ready"))
+        threading.Thread(target=worker,daemon=True).start()
+
+    def handle_ai_result(self, result):
+        action=result.get("action")
+        reply=str(result.get("reply","جی، میں حاضر ہوں۔"))
+        if action and self.gui:
+            g=self.gui; kind=action.get("type")
+            try:
+                if kind=="mouse_move":
+                    x,y=g.position(); d=action.get("direction")
+                    if d=="right":g.moveTo(x+100,y)
+                    elif d=="left":g.moveTo(max(0,x-100),y)
+                    elif d=="up":g.moveTo(x,max(0,y-100))
+                    elif d=="down":g.moveTo(x,y+100)
+                elif kind=="mouse_click":
+                    b=action.get("button")
+                    if b=="right":g.rightClick()
+                    elif b=="double":g.doubleClick()
+                    else:g.click()
+                elif kind=="mouse_scroll":g.scroll(5 if action.get("direction")=="up" else -5)
+                elif kind=="key_press":g.press(action.get("key","enter"))
+                elif kind=="hotkey":
+                    keys=action.get("keys",[])
+                    allowed={"ctrl+c":["ctrl","c"],"ctrl+v":["ctrl","v"],"ctrl+a":["ctrl","a"],"ctrl+s":["ctrl","s"],"alt+left":["alt","left"]}
+                    chord="+".join(keys) if isinstance(keys,list) else str(keys)
+                    if chord in allowed:g.hotkey(*allowed[chord])
+                elif kind=="type_text":
+                    self.clipboard_clear(); self.clipboard_append(str(action.get("text",""))); g.hotkey("ctrl","v")
+                else: action=None
+                if action: reply += " (کمپیوٹر پر عمل کر دیا ہے۔)"
+            except Exception as e:reply += " (عمل میں مسئلہ: "+str(e)+")"
+        elif action:
+            reply += " (ماؤس/کی بورڈ کنٹرول دستیاب نہیں۔)"
+        self.say(reply)
 
 if __name__=="__main__":
     JarvisApp().mainloop()

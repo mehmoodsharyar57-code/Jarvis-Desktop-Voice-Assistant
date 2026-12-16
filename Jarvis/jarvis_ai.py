@@ -760,6 +760,18 @@ class JarvisApp(tk.Tk):
         q=self.command.get().strip().lower()
         if not q:return
         self.log_line("YOU: "+q); self.command.set("")
+        # Persist a bounded command history for the optional Productivity Suite.
+        try:
+            history_path = Path(os.getenv("APPDATA", str(Path.home()))) / "SheharyarJarvis" / "Productivity" / "command_history.json"
+            history_path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                history_items = json.loads(history_path.read_text(encoding="utf-8"))
+            except Exception:
+                history_items = []
+            history_items.append({"command": q, "time": datetime.now().isoformat(timespec="seconds")})
+            history_path.write_text(json.dumps(history_items[-500:], ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception as history_error:
+            self.log_line("HISTORY WARNING: " + str(history_error))
         # Text-command shortcuts: the same command box accepts typed commands.
         if any(x in q for x in ["open downloads","downloads folder","ڈاؤنلوڈ فولڈر کھولو"]):
             target=Path.home()/"Downloads"

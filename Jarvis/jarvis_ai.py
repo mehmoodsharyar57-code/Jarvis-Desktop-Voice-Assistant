@@ -374,7 +374,15 @@ class JarvisApp(tk.Tk):
                 with sr.Microphone() as source:
                     self.after(0,lambda:self.status.set("Listening..."))
                     audio=recog.listen(source,timeout=5,phrase_time_limit=8)
-                text=recog.recognize_google(audio,language="ur-PK")
+                text=None
+                errors=[]
+                # Try common language models; the AI chat can then understand mixed Urdu/Roman Urdu/English.
+                for lang in ("ur-PK","en-US","pa-IN","hi-IN"):
+                    try:
+                        text=recog.recognize_google(audio,language=lang)
+                        if text: break
+                    except Exception as err: errors.append(str(err))
+                if not text: raise RuntimeError("آواز سمجھ نہیں آئی۔ دوبارہ بولیں یا ٹیکسٹ لکھیں۔")
                 self.after(0,lambda:(self.command.set(text),self.run_command()))
             except Exception as e:self.after(0,lambda:messagebox.showwarning("Voice input",str(e)))
             finally:self.after(0,lambda:self.status.set("Ready"))
@@ -385,6 +393,9 @@ class JarvisApp(tk.Tk):
             return True
         g = self.gui
         if any(x in q for x in ["ماؤس","mouse","کرسر","cursor","کلک","click","اسکرول","scroll"]):
+            if not messagebox.askyesno("اجازت درکار ہے","کیا جاروِس کو ماؤس پر یہ عمل کرنے کی اجازت ہے؟\n\n"+q):
+                self.say("ٹھیک ہے، یہ عمل منسوخ کر دیا۔")
+                return True
             px, py = g.position()
             step = 80
             if any(w in q for w in ["ڈبل","double"]): g.doubleClick()
@@ -402,6 +413,9 @@ class JarvisApp(tk.Tk):
             self.say("ماؤس کا حکم مکمل ہو گیا۔")
             return True
         if any(w in q for w in ["کی بورڈ","keyboard","انٹر","enter","ایسکیپ","escape","کاپی","copy","پیسٹ","paste","سب منتخب","select all","لکھو ","type "]):
+            if not messagebox.askyesno("اجازت درکار ہے","کیا جاروِس کو کی بورڈ پر یہ عمل کرنے کی اجازت ہے؟\n\n"+q):
+                self.say("ٹھیک ہے، یہ عمل منسوخ کر دیا۔")
+                return True
             if "لکھو " in q or "type " in q:
                 marker = "لکھو " if "لکھو " in q else "type "
                 value = q.split(marker,1)[1].strip()
@@ -798,11 +812,12 @@ class JarvisApp(tk.Tk):
                 provider=self.settings.get("provider","OpenAI / ChatGPT")
                 model=self.settings.get("model","gpt-4o-mini")
                 key=self.settings.get("api_key","")
-                system=("You are SHEHARYAR JARVIS, a helpful desktop assistant. Understand Urdu, Roman Urdu, Punjabi and English. "
-                "Return ONLY JSON with keys reply and action. For ordinary conversation action=null. "
+                system=("You are SHEHARYAR JARVIS, a helpful multilingual Windows desktop assistant. Understand and reply naturally in the user's language, including Urdu script, Roman Urdu, Punjabi, English and other languages. "
+                "Never claim full unrestricted access. Return ONLY JSON with keys reply and action. For ordinary conversation action=null. "
                 "Allowed actions: mouse_move with direction right/left/up/down; mouse_click with button left/right/double; "
                 "mouse_scroll with direction up/down; key_press with key enter/esc/tab/space; hotkey with keys array limited to ctrl+c,ctrl+v,ctrl+a,ctrl+s,alt+left; "
-                "type_text with text. Never invent an action outside this allowlist. If the user asks to delete files, send messages, make purchases, shut down, or perform risky changes, do not execute; ask for confirmation in reply.")
+                "type_text with text. Never invent an action outside this allowlist. Never execute code, shell commands, install drivers, change security settings, access passwords, or bypass permissions. "
+                "The desktop app will ask the user to approve every AI-proposed mouse or keyboard action. If the user asks for deletion, sending messages, purchases, shutdown, restart, or risky changes, explain and request separate confirmation.")
                 history=self.chat_history[-10:]
                 if provider=="Google Gemini":
                     contents=[{"role":"user" if item["role"]=="user" else "model","parts":[{"text":item["content"]}]} for item in history]
@@ -847,6 +862,11 @@ class JarvisApp(tk.Tk):
         action=result.get("action")
         reply=str(result.get("reply","جی، میں حاضر ہوں۔"))
         if action and self.gui:
+            # Every AI-proposed desktop action is shown to the user before execution.
+            summary=json.dumps(action,ensure_ascii=False)
+            if not messagebox.askyesno("جاروِس کی اجازت","کیا آپ اس کمپیوٹر ایکشن کی اجازت دیتے ہیں؟\n\n"+summary):
+                self.say(reply+" (آپ کی اجازت نہ ملنے پر کوئی کمپیوٹر ایکشن نہیں کیا گیا۔)")
+                return
             g=self.gui; kind=action.get("type")
             try:
                 if kind=="mouse_move":

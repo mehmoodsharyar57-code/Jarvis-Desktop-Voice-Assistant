@@ -678,6 +678,45 @@ class JarvisApp(tk.Tk):
         q=self.command.get().strip().lower()
         if not q:return
         self.log_line("YOU: "+q); self.command.set("")
+        # Text-command shortcuts: the same command box accepts typed commands.
+        if any(x in q for x in ["open downloads","downloads folder","ڈاؤنلوڈ فولڈر کھولو"]):
+            target=Path.home()/"Downloads"
+            target.mkdir(parents=True,exist_ok=True)
+            try:
+                if sys.platform=="win32": os.startfile(str(target))
+                elif sys.platform=="darwin": subprocess.Popen(["open",str(target)])
+                else: subprocess.Popen(["xdg-open",str(target)])
+                self.say("Downloads فولڈر کھول دیا۔")
+            except Exception as exc: self.say("فولڈر نہیں کھل سکا: "+str(exc))
+            return
+        if any(x in q for x in ["open desktop","desktop folder","ڈیسک ٹاپ کھولو"]):
+            target=Path.home()/"Desktop"
+            try:
+                if sys.platform=="win32": os.startfile(str(target))
+                elif sys.platform=="darwin": subprocess.Popen(["open",str(target)])
+                else: subprocess.Popen(["xdg-open",str(target)])
+                self.say("Desktop فولڈر کھول دیا۔")
+            except Exception as exc: self.say("فولڈر نہیں کھل سکا: "+str(exc))
+            return
+        if any(x in q for x in ["open documents","documents folder","دستاویزات کھولو"]):
+            target=Path.home()/"Documents"
+            try:
+                if sys.platform=="win32": os.startfile(str(target))
+                elif sys.platform=="darwin": subprocess.Popen(["open",str(target)])
+                else: subprocess.Popen(["xdg-open",str(target)])
+                self.say("Documents فولڈر کھول دیا۔")
+            except Exception as exc: self.say("فولڈر نہیں کھل سکا: "+str(exc))
+            return
+        if any(x in q for x in ["advanced control center","control center کھولو","ایڈوانس کنٹرول سینٹر"]):
+            self.open_advanced_control_center(); return
+        if any(x in q for x in ["backup full project","full jarvis backup","مکمل جاروِس بیک اپ"]):
+            self.open_advanced_control_center()
+            self.say("Advanced Control Center میں Full backup والا بٹن دبائیں۔")
+            return
+        if any(x in q for x in ["check updates","check for updates","اپ ڈیٹ چیک کرو"]):
+            self.check_for_updates(); return
+        if any(x in q for x in ["understand my screen","read screen","اسکرین سمجھو","اسکرین پڑھو"]):
+            self.read_screen_text(); return
         if self.desktop_control(q): return
         if any(x in q for x in ["connect app","پلگ ان شامل","ایپ کنیکٹ","ویب سائٹ شامل"]): self.universal_connect()
         elif any(x in q for x in ["improve your code","اپنا کوڈ بہتر","اپنا فیچر ایڈٹ","نیا فیچر تجویز"]): self.code_lab()

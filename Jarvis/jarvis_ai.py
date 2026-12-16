@@ -87,6 +87,9 @@ class JarvisApp(tk.Tk):
         ttk.Button(row,text="Run command",command=self.run_command).pack(side="left",padx=6)
         ttk.Button(row,text="🎙 Voice",command=self.listen_voice).pack(side="left")
         ttk.Button(row,text="⚙ AI / Plugins",command=self.open_settings).pack(side="left",padx=6)
+        ttk.Button(row,text="🔌 Connect",command=self.universal_connect).pack(side="left",padx=3)
+        ttk.Button(row,text="🧠 Code Lab",command=self.code_lab).pack(side="left",padx=3)
+        ttk.Button(row,text="🎨 Theme",command=self.customize_interface).pack(side="left",padx=3)
         tk.Label(right,text="ماؤس: کلک، ڈبل کلک، دائیں کلک، اوپر/نیچے/بائیں/دائیں | کی بورڈ: لکھو ...، انٹر، کاپی، پیسٹ، سب منتخب",bg="#f4f7fb",fg="#52657d",font=("Segoe UI",9)).pack(anchor="w",padx=16,pady=(0,8))
         tk.Label(right,text="مثال: یوٹیوب کھولو | گوگل پر موسم تلاش کرو | سسٹم رپورٹ | اسکرین شاٹ",bg="#f4f7fb",fg="#52657d",font=("Segoe UI",9)).pack(anchor="w",padx=16,pady=(0,12))
         self.status=tk.StringVar(value="Ready • Local desktop assistant")
@@ -310,12 +313,100 @@ class JarvisApp(tk.Tk):
             try:self.gui.press(key); self.say("VLC میڈیا کمانڈ بھیج دی۔")
             except Exception as e:self.say(str(e))
 
+
+    def universal_connect(self):
+        win=tk.Toplevel(self); win.title("59 KING Universal Connect"); win.geometry("520x480")
+        tk.Label(win,text="ADD APP OR WEBSITE",font=("Segoe UI",15,"bold"),fg=BLUE).pack(pady=12)
+        name=tk.StringVar(); target=tk.StringVar()
+        tk.Label(win,text="Connection name").pack(anchor="w",padx=18)
+        ttk.Entry(win,textvariable=name).pack(fill="x",padx=18,pady=4)
+        tk.Label(win,text="Website URL or EXE path").pack(anchor="w",padx=18)
+        ttk.Entry(win,textvariable=target).pack(fill="x",padx=18,pady=4)
+        def browse():
+            p=filedialog.askopenfilename(filetypes=[("Windows apps","*.exe")])
+            if p: target.set(p)
+        ttk.Button(win,text="Browse EXE",command=browse).pack(pady=4)
+        def save():
+            n=name.get().strip(); t=target.get().strip()
+            if not n or not t: return
+            valid=t.startswith("https://") or t.startswith("http://") or (Path(t).is_file() and t.lower().endswith(".exe"))
+            if not valid:
+                messagebox.showerror("Invalid","Use a website URL or an existing EXE file."); return
+            items=self.settings.get("custom_plugins",[])
+            items=[x for x in items if x.get("name","").lower()!=n.lower()]
+            items.append({"name":n,"target":t})
+            self.settings["custom_plugins"]=items
+            self.config_path.write_text(json.dumps(self.settings,ensure_ascii=False,indent=2),encoding="utf-8")
+            messagebox.showinfo("Saved","Connection saved."); win.destroy()
+        ttk.Button(win,text="Save connection",command=save).pack(pady=6)
+        tk.Label(win,text="Saved connections",font=("Segoe UI",11,"bold")).pack(pady=8)
+        for item in self.settings.get("custom_plugins",[]):
+            def launch(x=item):
+                try:
+                    if x["target"].startswith(("http://","https://")): self.open_url(x["target"])
+                    else: subprocess.Popen([x["target"]])
+                except Exception as e: messagebox.showerror("Launch",str(e))
+            ttk.Button(win,text="Open • "+item.get("name","App"),command=launch).pack(fill="x",padx=18,pady=3)
+
+    def customize_interface(self):
+        win=tk.Toplevel(self); win.title("59 KING Theme Studio"); win.geometry("380x260")
+        theme=tk.StringVar(value=self.settings.get("theme","Royal Blue"))
+        tk.Label(win,text="CHOOSE INTERFACE THEME",font=("Segoe UI",14,"bold"),fg=BLUE).pack(pady=18)
+        ttk.Combobox(win,textvariable=theme,values=["Royal Blue","Dark","Light"],state="readonly").pack(fill="x",padx=24,pady=8)
+        def save():
+            self.settings["theme"]=theme.get()
+            self.config_path.write_text(json.dumps(self.settings,ensure_ascii=False,indent=2),encoding="utf-8")
+            messagebox.showinfo("Saved","Theme preference saved. Restart the app to apply it consistently.")
+            win.destroy()
+        ttk.Button(win,text="Save theme",command=save).pack(pady=12)
+
+    def code_lab(self):
+        win=tk.Toplevel(self); win.title("59 KING AI Code Lab"); win.geometry("650x500")
+        tk.Label(win,text="AI CODE IMPROVEMENT LAB",font=("Segoe UI",15,"bold"),fg=BLUE).pack(pady=12)
+        tk.Label(win,text="Describe the feature or code improvement you want:").pack(anchor="w",padx=16)
+        prompt=tk.Text(win,height=5,wrap="word"); prompt.pack(fill="x",padx=16,pady=6)
+        output=tk.Text(win,wrap="word"); output.pack(fill="both",expand=True,padx=16,pady=6)
+        def generate():
+            request=prompt.get("1.0","end").strip()
+            if not request:return
+            if not self.settings.get("api_key"):
+                messagebox.showwarning("API key","Configure your AI API key first."); return
+            output.delete("1.0","end"); output.insert("end","Generating proposal...")
+            def worker():
+                try:
+                    provider=self.settings.get("provider","OpenAI / ChatGPT")
+                    model=self.settings.get("model","gpt-4o-mini"); key=self.settings.get("api_key","")
+                    system=("You are a senior Python desktop application engineer. For the user's request, provide an implementation plan, exact code snippets, dependencies and tests. Never claim code was changed. Never auto-apply code. Require human review. Do not provide malware, credential theft, stealth, security bypass or destructive automation.")
+                    if provider=="Google Gemini":
+                        payload={"system_instruction":{"parts":[{"text":system}]},"contents":[{"role":"user","parts":[{"text":request}]}]}
+                        url="https://generativelanguage.googleapis.com/v1beta/models/"+urllib.parse.quote(model,safe="")+":generateContent?key="+urllib.parse.quote(key)
+                        req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"})
+                        with urllib.request.urlopen(req,timeout=60) as resp: data=json.loads(resp.read().decode())
+                        answer=data["candidates"][0]["content"]["parts"][0]["text"]
+                    else:
+                        base=self.settings.get("base_url","https://api.openai.com/v1")
+                        payload={"model":model,"messages":[{"role":"system","content":system},{"role":"user","content":request}],"temperature":0.2}
+                        req=urllib.request.Request(base+"/chat/completions",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json","Authorization":"Bearer "+key})
+                        with urllib.request.urlopen(req,timeout=60) as resp: data=json.loads(resp.read().decode())
+                        answer=data["choices"][0]["message"]["content"]
+                    folder=Path.home()/"Documents"/"Jarvis-Code-Proposals"; folder.mkdir(parents=True,exist_ok=True)
+                    path=folder/("Proposal_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".txt")
+                    path.write_text(answer,encoding="utf-8")
+                    self.after(0,lambda:(output.delete("1.0","end"),output.insert("end",answer+"\n\nSaved: "+str(path))))
+                except Exception as e:
+                    self.after(0,lambda:(output.delete("1.0","end"),output.insert("end","AI error: "+str(e))))
+            threading.Thread(target=worker,daemon=True).start()
+        ttk.Button(win,text="Generate code proposal",command=generate).pack(pady=8)
+
     def run_command(self):
         q=self.command.get().strip().lower()
         if not q:return
         self.log_line("YOU: "+q); self.command.set("")
         if self.desktop_control(q): return
-        if any(x in q for x in ["plugin store","پلگ ان اسٹور","پلگ اِن اسٹور"]): self.open_plugin_store()
+        if any(x in q for x in ["connect app","پلگ ان شامل","ایپ کنیکٹ","ویب سائٹ شامل"]): self.universal_connect()
+        elif any(x in q for x in ["improve your code","اپنا کوڈ بہتر","اپنا فیچر ایڈٹ","نیا فیچر تجویز"]): self.code_lab()
+        elif any(x in q for x in ["change theme","تھیم تبدیل","انٹرفیس تبدیل"]): self.customize_interface()
+        elif any(x in q for x in ["plugin store","پلگ ان اسٹور","پلگ اِن اسٹور"]): self.open_plugin_store()
         elif any(x in q for x in ["installed app","ایپ کھولو","انسٹال شدہ ایپ"]): self.open_installed_app()
         elif any(x in q for x in ["whatsapp","واٹس ایپ"]): self.open_extra_service("WhatsApp")
         elif any(x in q for x in ["telegram","ٹیلیگرام"]): self.open_extra_service("Telegram")

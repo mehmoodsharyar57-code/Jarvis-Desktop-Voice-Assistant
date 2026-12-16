@@ -15,6 +15,11 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 from pathlib import Path
 from datetime import datetime
 
+try:
+    from advanced_features import AdvancedFeatureServices
+except Exception:
+    AdvancedFeatureServices = None
+
 # Additive advanced tools; existing Jarvis features remain intact.
 try:
     from advanced_control_center import AdvancedControlCenter
@@ -67,6 +72,7 @@ class JarvisApp(tk.Tk):
         except Exception:
             self.gui = None
         self._build()
+        self.advanced_features = AdvancedFeatureServices() if AdvancedFeatureServices else None
         self.say("السلام علیکم! جاروِس تیار ہے۔ آپ اردو یا انگریزی میں حکم دے سکتے ہیں۔")
         self.after(1500, self.refresh_health)
 
@@ -179,7 +185,7 @@ class JarvisApp(tk.Tk):
         for label,cmd in [("System Info",self.refresh_health),("Calculator",lambda:self.launch_system_tool("calc")),
                           ("Notepad",lambda:self.launch_system_tool("notepad")),("Task Manager",self.show_task_manager),
                           ("Copy File",self.copy_file),("Add App / Website",self.universal_connect),
-                          ("Improve Jarvis",self.code_lab),("Check Updates",self.check_for_updates)]:
+                          ("Improve Jarvis",self.code_lab),("Advanced Features",self.open_advanced_features),("Check Updates",self.check_for_updates)]:
             ttk.Button(toolsbar,text=label,command=cmd).pack(side="left",expand=True,fill="x",padx=2)
         # Right side live settings cards
         right=tk.Frame(body,bg="#050609"); right.grid(row=0,column=2,sticky="nsew")
@@ -219,6 +225,57 @@ class JarvisApp(tk.Tk):
                  font=("Segoe UI",9,"bold"),padx=14,pady=8).pack(side="left",fill="x",expand=True)
         tk.Label(status,text="CPU / RAM MONITOR  •  v1.0",bg="#090608",fg=muted,
                  font=("Segoe UI",9)).pack(side="right",padx=14)
+
+    def open_advanced_features(self):
+        if self.advanced_features is None:
+            messagebox.showerror("Advanced Features", "Advanced feature services could not be loaded.")
+            return
+        win = tk.Toplevel(self)
+        win.title("59 KING — Advanced Features")
+        win.geometry("720x620")
+        win.configure(bg="#090608")
+        tk.Label(win, text="59 KING ADVANCED FEATURE HUB", bg="#090608", fg="#f3d58d",
+                 font=("Segoe UI", 17, "bold")).pack(pady=14)
+        tk.Label(win, text="پرانے فنکشنز برقرار ہیں۔ نئے ٹولز الگ سروس ماڈیول میں شامل کیے گئے ہیں۔",
+                 bg="#090608", fg="#e9dfcf", wraplength=650).pack(pady=4)
+        body = tk.Frame(win, bg="#090608")
+        body.pack(fill="both", expand=True, padx=16, pady=12)
+        names = self.advanced_features.FEATURE_NAMES
+        for i, name in enumerate(names):
+            status = "سروس شامل" if i in (0,1,2,4,5,8,9,10,11,13,14) else "اختیاری انضمام درکار"
+            tk.Label(body, text=f"{i+1:02d}. {name}  —  {status}", anchor="w",
+                     bg="#140b0e", fg="#f3e8d5", padx=12, pady=7).pack(fill="x", pady=2)
+        actions = tk.Frame(win, bg="#090608")
+        actions.pack(fill="x", padx=16, pady=10)
+        def remember():
+            value = simpledialog.askstring("Smart Memory", "کیا بات یاد رکھنی ہے؟", parent=win)
+            if value:
+                self.advanced_features.memory.remember(value)
+                messagebox.showinfo("Smart Memory", "یادداشت محفوظ ہو گئی۔", parent=win)
+        def search_files():
+            folder = filedialog.askdirectory(parent=win, title="Choose folder to search")
+            if not folder: return
+            query = simpledialog.askstring("File Search AI", "فائل کے نام کا حصہ لکھیں:", parent=win)
+            if not query: return
+            try:
+                matches = self.advanced_features.file_search.search(folder, query)
+                messagebox.showinfo("File Search", "\\n".join(matches[:30]) or "کوئی فائل نہیں ملی۔", parent=win)
+            except Exception as exc:
+                self.advanced_features.errors.record("file-search", exc)
+                messagebox.showerror("File Search", str(exc), parent=win)
+        def clipboard():
+            try:
+                value = self.advanced_features.clipboard.capture_once()
+                messagebox.showinfo("Clipboard Manager", value[:1500] or "Clipboard خالی ہے۔", parent=win)
+            except Exception as exc:
+                messagebox.showwarning("Clipboard Manager", str(exc), parent=win)
+        def toggle_offline():
+            enabled = self.advanced_features.set_offline_mode(not self.advanced_features.offline_mode)
+            messagebox.showinfo("Offline Mode", "Offline Mode: " + ("ON" if enabled else "OFF"), parent=win)
+        for label, fn in [("یادداشت محفوظ کریں", remember), ("فائل تلاش کریں", search_files),
+                          ("Clipboard پڑھیں", clipboard), ("Offline Mode تبدیل کریں", toggle_offline)]:
+            ttk.Button(actions, text=label, command=fn).pack(side="left", expand=True, fill="x", padx=4)
+        ttk.Button(win, text="Close", command=win.destroy).pack(pady=(0,12))
 
     def open_advanced_control_center(self):
         if AdvancedControlCenter is None:

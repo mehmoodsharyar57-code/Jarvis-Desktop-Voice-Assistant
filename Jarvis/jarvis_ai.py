@@ -229,12 +229,109 @@ class JarvisApp(tk.Tk):
             return True
         return False
 
+
+    def open_extra_service(self, name):
+        urls = {"WhatsApp":"https://web.whatsapp.com","Telegram":"https://web.telegram.org"}
+        self.open_url(urls[name])
+
+    def open_plugin_store(self):
+        win=tk.Toplevel(self); win.title("59 KING Plugin Store"); win.geometry("480x420")
+        tk.Label(win,text="59 KING • QUICK CONNECT",font=("Segoe UI",16,"bold"),fg=BLUE).pack(pady=12)
+        tk.Label(win,text="یہ سروسز ویب پر کھلیں گی؛ مکمل مقامی پلگ اِن نہیں ہیں۔").pack(pady=4)
+        for name,url in [("WhatsApp Web","https://web.whatsapp.com"),("Telegram Web","https://web.telegram.org"),("VLC Player","https://www.videolan.org/vlc/"),("Discord","https://discord.com/app"),("Shotstack","https://shotstack.io/")]:
+            ttk.Button(win,text="Open "+name,command=lambda u=url:self.open_url(u)).pack(fill="x",padx=25,pady=5)
+
+    def open_installed_app(self):
+        roots=[Path(os.getenv("ProgramData","C:/ProgramData"))/"Microsoft/Windows/Start Menu/Programs",Path(os.getenv("APPDATA",""))/"Microsoft/Windows/Start Menu/Programs"]
+        shortcuts=[]
+        for root in roots:
+            if root.exists(): shortcuts.extend(root.rglob("*.lnk"))
+        name=simpledialog.askstring("Open installed app","ایپ کا نام لکھیں:")
+        if not name:return
+        found=[p for p in shortcuts if name.lower() in p.stem.lower()]
+        if found:
+            try: os.startfile(str(found[0])); self.say(found[0].stem+" کھول دی۔")
+            except Exception as e:self.say(str(e))
+        else:self.say("اس نام کی ایپ اسٹارٹ مینیو میں نہیں ملی۔")
+
+    def delete_selected_file(self):
+        path=filedialog.askopenfilename(title="فائل منتخب کریں")
+        if path and messagebox.askyesno("تصدیق","کیا یہ فائل مستقل حذف کرنی ہے؟\n"+path):
+            try: Path(path).unlink(); self.say("فائل حذف کر دی گئی۔")
+            except Exception as e:messagebox.showerror("Delete",str(e))
+
+    def show_task_manager(self):
+        if not psutil:self.say("اس فیچر کے لیے psutil درکار ہے۔"); return
+        win=tk.Toplevel(self); win.title("59 KING Task Manager"); win.geometry("600x460")
+        tree=ttk.Treeview(win,columns=("pid","ram"),show="tree headings")
+        tree.heading("#0",text="Process"); tree.heading("pid",text="PID"); tree.heading("ram",text="RAM MB")
+        tree.pack(fill="both",expand=True,padx=10,pady=10)
+        for p in psutil.process_iter(["pid","name","memory_info"]):
+            try: tree.insert("","end",text=p.info["name"] or "?",values=(p.info["pid"],round(p.info["memory_info"].rss/1048576)))
+            except Exception: pass
+        def stop():
+            sel=tree.selection()
+            if not sel:return
+            pid=int(tree.item(sel[0],"values")[0]); pname=tree.item(sel[0],"text")
+            if messagebox.askyesno("تصدیق","کیا "+pname+" کو بند کرنا ہے؟"):
+                try: psutil.Process(pid).terminate(); self.say("پروگرام بند کرنے کی درخواست بھیج دی۔")
+                except Exception as e:messagebox.showerror("Task Manager",str(e))
+        ttk.Button(win,text="End selected task",command=stop).pack(pady=8)
+
+    def install_software(self):
+        if sys.platform!="win32":self.say("یہ سہولت صرف ونڈوز پر ہے۔"); return
+        package=simpledialog.askstring("Winget install","Winget package ID لکھیں، مثال VideoLAN.VLC:")
+        if package and messagebox.askyesno("تصدیق","کیا یہ پروگرام winget سے انسٹال کرنا ہے؟\n"+package):
+            try: subprocess.Popen(["winget","install","--id",package,"--exact","--accept-package-agreements","--accept-source-agreements"])
+            except Exception as e:messagebox.showerror("Install",str(e))
+
+    def read_screen_text(self):
+        try:
+            import pytesseract
+            shot=self.gui.screenshot() if self.gui else None
+            if shot is None:raise RuntimeError("PyAutoGUI دستیاب نہیں")
+            result=pytesseract.image_to_string(shot)
+            self.log_line("SCREEN OCR: "+result[:2500])
+            self.say("اسکرین کا پڑھا ہوا متن لاگ میں شامل کر دیا ہے۔")
+        except ImportError:self.say("اسکرین پڑھنے کے لیے Tesseract OCR اور pytesseract الگ انسٹال کرنا ہوں گے۔")
+        except Exception as e:self.say("اسکرین پڑھنے میں مسئلہ: "+str(e))
+
+    def system_settings(self, page):
+        try: os.startfile("ms-settings:"+page)
+        except Exception as e:self.say(str(e))
+
+    def browser_shortcut(self, *keys):
+        if self.gui:
+            try:self.gui.hotkey(*keys); self.say("براؤزر شارٹ کٹ بھیج دیا۔")
+            except Exception as e:self.say(str(e))
+
+    def vlc_key(self, key):
+        if self.gui:
+            try:self.gui.press(key); self.say("VLC میڈیا کمانڈ بھیج دی۔")
+            except Exception as e:self.say(str(e))
+
     def run_command(self):
         q=self.command.get().strip().lower()
         if not q:return
         self.log_line("YOU: "+q); self.command.set("")
         if self.desktop_control(q): return
-        if any(x in q for x in ["youtube","یوٹیوب"]):
+        if any(x in q for x in ["plugin store","پلگ ان اسٹور","پلگ اِن اسٹور"]): self.open_plugin_store()
+        elif any(x in q for x in ["installed app","ایپ کھولو","انسٹال شدہ ایپ"]): self.open_installed_app()
+        elif any(x in q for x in ["whatsapp","واٹس ایپ"]): self.open_extra_service("WhatsApp")
+        elif any(x in q for x in ["telegram","ٹیلیگرام"]): self.open_extra_service("Telegram")
+        elif any(x in q for x in ["task manager","ٹاسک مینیجر"]): self.show_task_manager()
+        elif any(x in q for x in ["delete file","فائل ڈیلیٹ","فائل حذف"]): self.delete_selected_file()
+        elif any(x in q for x in ["install software","سافٹ ویئر انسٹال"]): self.install_software()
+        elif any(x in q for x in ["read screen","اسکرین پڑھو","اسکرین سمجھو"]): self.read_screen_text()
+        elif any(x in q for x in ["wifi settings","وائی فائی سیٹنگ"]): self.system_settings("network-wifi")
+        elif any(x in q for x in ["bluetooth settings","بلوٹوتھ سیٹنگ"]): self.system_settings("bluetooth")
+        elif any(x in q for x in ["vlc play","وی ایل سی پلے"]): self.vlc_key("space")
+        elif any(x in q for x in ["vlc next","اگلا گانا"]): self.vlc_key("n")
+        elif any(x in q for x in ["vlc previous","پچھلا گانا"]): self.vlc_key("p")
+        elif any(x in q for x in ["browser new tab","نیا ٹیب"]): self.browser_shortcut("ctrl","t")
+        elif any(x in q for x in ["browser close tab","ٹیب بند"]): self.browser_shortcut("ctrl","w")
+        elif any(x in q for x in ["browser next tab","اگلا ٹیب"]): self.browser_shortcut("ctrl","tab")
+        elif any(x in q for x in ["youtube","یوٹیوب"]):
             if any(x in q for x in ["search","تلاش","ڈھونڈ"]):
                 term=q
                 for x in ["youtube","یوٹیوب","پر","تلاش کرو","تلاش","ڈھونڈو","ڈھونڈ"]:term=term.replace(x,"")

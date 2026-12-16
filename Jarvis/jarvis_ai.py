@@ -390,7 +390,7 @@ class JarvisApp(tk.Tk):
                 text=None
                 errors=[]
                 # Try common language models; the AI chat can then understand mixed Urdu/Roman Urdu/English.
-                for lang in ("ur-PK","en-US","pa-IN","hi-IN"):
+                for lang in ("ur-PK","en-US","pa-IN","hi-IN","ar-SA","fr-FR","de-DE","es-ES","it-IT","tr-TR","zh-CN","ja-JP","ko-KR","ru-RU","pt-BR","bn-BD"):
                     try:
                         text=recog.recognize_google(audio,language=lang)
                         if text: break

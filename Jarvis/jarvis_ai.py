@@ -15,6 +15,12 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 from pathlib import Path
 from datetime import datetime
 
+# Additive advanced tools; existing Jarvis features remain intact.
+try:
+    from advanced_control_center import AdvancedControlCenter
+except Exception:
+    AdvancedControlCenter = None
+
 APP = "SHEHARYAR JARVIS AI — 59 KING Edition"
 BLUE = "#8b1e1e"  # armor red
 BG = "#101316"   # graphite
@@ -110,7 +116,7 @@ class JarvisApp(tk.Tk):
         nav_items=[("⌂","Home",lambda:self.refresh_health()),("♬","AI Chat",lambda:self.command_entry.focus_set()),
                    ("♩","Voice Assistant",self.listen_voice),("♧","AI Connections",self.open_settings),
                    ("⬡","Plugins",self.open_plugin_store),("▧","Media",lambda:self.open_url("https://www.youtube.com")),
-                   ("⚒","Tools",self.code_lab),("?","Help",lambda:self.say("میں حاضر ہوں۔ نیچے کمانڈ باکس میں اپنا حکم لکھیں۔"))]
+                   ("⚒","Tools",self.code_lab),("▣","Advanced Control Center",self.open_advanced_control_center),("?","Help",lambda:self.say("میں حاضر ہوں۔ نیچے کمانڈ باکس میں اپنا حکم لکھیں۔"))]
         for ico,label,cmd in nav_items:
             b=tk.Button(left,text=f"{ico}   {label}",command=cmd,anchor="w",bg="#100b0e",fg="#f3e8d5",
                         activebackground="#67131a",activeforeground="white",relief="flat",
@@ -213,6 +219,12 @@ class JarvisApp(tk.Tk):
                  font=("Segoe UI",9,"bold"),padx=14,pady=8).pack(side="left",fill="x",expand=True)
         tk.Label(status,text="CPU / RAM MONITOR  •  v1.0",bg="#090608",fg=muted,
                  font=("Segoe UI",9)).pack(side="right",padx=14)
+
+    def open_advanced_control_center(self):
+        if AdvancedControlCenter is None:
+            messagebox.showerror("Advanced Control Center","اضافی ماڈیول لوڈ نہیں ہو سکا۔ Jarvis فولڈر میں advanced_control_center.py موجود ہونا چاہیے۔")
+            return
+        AdvancedControlCenter(self)
 
     def add_paste_support(self, widget):
         """Reliable clipboard paste for Tk/ttk single-line input fields."""

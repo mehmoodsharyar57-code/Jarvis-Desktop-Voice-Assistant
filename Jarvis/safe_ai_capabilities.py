@@ -36,6 +36,15 @@ def _dpapi(data: bytes, *, protect: bool) -> bytes:
     target = DATA_BLOB()
     crypt = ctypes.windll.crypt32
     kernel = ctypes.windll.kernel32
+    blob_ptr = ctypes.POINTER(DATA_BLOB)
+    crypt.CryptProtectData.argtypes = [blob_ptr, ctypes.c_wchar_p, blob_ptr,
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.wintypes.DWORD, blob_ptr]
+    crypt.CryptProtectData.restype = ctypes.wintypes.BOOL
+    crypt.CryptUnprotectData.argtypes = [blob_ptr, ctypes.POINTER(ctypes.c_wchar_p),
+        blob_ptr, ctypes.c_void_p, ctypes.c_void_p, ctypes.wintypes.DWORD, blob_ptr]
+    crypt.CryptUnprotectData.restype = ctypes.wintypes.BOOL
+    kernel.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel.LocalFree.restype = ctypes.c_void_p
     if protect:
         ok = crypt.CryptProtectData(ctypes.byref(source), "59 KING Jarvis backup",
                                     None, None, None, 0x1, ctypes.byref(target))

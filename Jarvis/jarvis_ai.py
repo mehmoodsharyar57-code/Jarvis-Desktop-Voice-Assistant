@@ -2,6 +2,7 @@ import os
 import sys
 import base64
 import ctypes
+import ctypes.wintypes
 import shutil
 import threading
 import subprocess

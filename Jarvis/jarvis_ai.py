@@ -167,8 +167,13 @@ class JarvisApp(tk.Tk):
         quick=tk.Frame(center,bg="#08070a"); quick.pack(fill="x",padx=18,pady=(0,14))
         for label,cmd in [("🎙 Voice",self.listen_voice),("💬 AI Chat",lambda:self.command_entry.focus_set()),
                           ("🌐 Web Search",lambda:self.open_url("https://www.google.com")),
-                          ("🧩 Plugins",self.open_plugin_store),("⚙ Settings",self.open_settings)]:
-            ttk.Button(quick,text=label,command=cmd).pack(side="left",expand=True,fill="x",padx=3)
+                          ("📸 Screenshot",self.screenshot),("🧩 Plugins",self.open_plugin_store),("⚙ Settings",self.open_settings)]:
+            ttk.Button(quick,text=label,command=cmd).pack(side="left",expand=True,fill="x",padx=2)
+        toolsbar=tk.Frame(center,bg="#08070a"); toolsbar.pack(fill="x",padx=18,pady=(0,10))
+        for label,cmd in [("System Info",self.refresh_health),("Calculator",lambda:self.launch_system_tool("calc")),
+                          ("Notepad",lambda:self.launch_system_tool("notepad")),("Task Manager",self.show_task_manager),
+                          ("Copy File",self.copy_file),("Add App / Website",self.universal_connect)]:
+            ttk.Button(toolsbar,text=label,command=cmd).pack(side="left",expand=True,fill="x",padx=2)
         # Right side live settings cards
         right=tk.Frame(body,bg="#050609"); right.grid(row=0,column=2,sticky="nsew")
         def card(title):
@@ -192,10 +197,12 @@ class JarvisApp(tk.Tk):
         ttk.Button(voice,text="▶  Test Jarvis Voice",command=lambda:self.say("السلام علیکم! جاروِس کی آواز کا ٹیسٹ ہے۔")).pack(fill="x",padx=12,pady=5)
         ttk.Button(voice,text="🎤  Start Listening",command=self.listen_voice).pack(fill="x",padx=12,pady=(3,10))
         plugins=card("🧩  PLUGINS & QUICK LINKS")
-        for label,url in [("▶ YouTube","https://www.youtube.com"),("◎ Web Search","https://www.google.com"),
-                          ("▣ Google Drive","https://drive.google.com"),("＋ More Plugins",None)]:
+        for label,url in [("▶ YouTube","https://www.youtube.com"),("♪ TikTok","https://www.tiktok.com"),
+                          ("♫ Spotify","https://open.spotify.com"),("☏ WhatsApp","https://web.whatsapp.com"),
+                          ("▣ Google Drive","https://drive.google.com"),("◎ Translate","https://translate.google.com"),
+                          ("＋ More Plugins",None)]:
             fn=self.open_plugin_store if url is None else lambda u=url:self.open_url(u)
-            ttk.Button(plugins,text=label,command=fn).pack(fill="x",padx=12,pady=4)
+            ttk.Button(plugins,text=label,command=fn).pack(fill="x",padx=12,pady=3)
         ttk.Button(right,text="⚒  Code Lab",command=self.code_lab).pack(fill="x",pady=3)
         ttk.Button(right,text="🎨  Change Theme",command=self.customize_interface).pack(fill="x",pady=3)
         status=tk.Frame(outer,bg="#090608",highlightbackground="#75171d",highlightthickness=1)
@@ -431,6 +438,14 @@ class JarvisApp(tk.Tk):
         tk.Label(win,text="یہ صرف ویب شارٹ کٹس ہیں، حقیقی API پلگ اِن کنکشن نہیں۔").pack(pady=4)
         for name,url in [("WhatsApp Web","https://web.whatsapp.com"),("Telegram Web","https://web.telegram.org"),("VLC Player","https://www.videolan.org/vlc/"),("Discord","https://discord.com/app"),("Shotstack","https://shotstack.io/")]:
             ttk.Button(win,text="Open "+name,command=lambda u=url:self.open_url(u)).pack(fill="x",padx=25,pady=5)
+
+    def launch_system_tool(self,tool):
+        try:
+            if sys.platform=="win32": subprocess.Popen([tool])
+            elif tool=="calc": subprocess.Popen(["gnome-calculator"])
+            else: subprocess.Popen(["gedit"])
+            self.say(tool+" کھول دیا۔")
+        except Exception as exc: messagebox.showerror("System tool",str(exc))
 
     def open_installed_app(self):
         roots=[Path(os.getenv("ProgramData","C:/ProgramData"))/"Microsoft/Windows/Start Menu/Programs",Path(os.getenv("APPDATA",""))/"Microsoft/Windows/Start Menu/Programs"]

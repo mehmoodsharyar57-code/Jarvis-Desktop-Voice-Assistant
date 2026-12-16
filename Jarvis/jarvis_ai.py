@@ -185,7 +185,7 @@ class JarvisApp(tk.Tk):
         ai=card("🔗  AI CONNECTION")
         provider=tk.StringVar(value=self.settings.get("provider","OpenAI / ChatGPT"))
         tk.Label(ai,text="Provider",bg=panel,fg=gold).pack(anchor="w",padx=12,pady=(9,2))
-        ttk.Combobox(ai,textvariable=provider,values=["OpenAI / ChatGPT","Google Gemini","Custom OpenAI-compatible"],
+        ttk.Combobox(ai,textvariable=provider,values=["OpenAI / ChatGPT","Google Gemini","DeepSeek AI","Claude AI","Cloud AI / Custom","Custom OpenAI-compatible"],
                      state="readonly").pack(fill="x",padx=12)
         tk.Label(ai,text="API KEY",bg=panel,fg=gold).pack(anchor="w",padx=12,pady=(8,2))
         self.api_preview=tk.StringVar(value="••••••••••••••••" if self.settings.get("api_key") else "Not configured — open Settings")

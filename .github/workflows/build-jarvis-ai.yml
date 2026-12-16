@@ -48,3 +48,8 @@ jobs:
         with:
           name: SHEHARYAR-JARVIS-AI-Windows-ZIP
           path: release/SHEHARYAR-JARVIS-AI-59-KING-Windows.zip
+      - name: Upload standalone Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHEHARYAR-JARVIS-AI-59-KING-EXE
+          path: dist/SHEHARYAR-JARVIS-AI-59-KING.exe

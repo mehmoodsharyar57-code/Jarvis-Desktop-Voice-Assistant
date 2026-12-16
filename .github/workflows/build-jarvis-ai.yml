@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'Jarvis/jarvis_ai.py'
+      - 'Jarvis/advanced_control_center.py'
       - 'requirements-jarvis.txt'
       - '.github/workflows/build-jarvis-ai.yml'
 permissions:

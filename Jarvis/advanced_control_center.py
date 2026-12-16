@@ -176,7 +176,8 @@ class AdvancedControlCenter:
         tk.Label(p,text="کوڈ اپ گریڈ، اپ ڈیٹ اور بیک اپ — تمام تبدیلیاں آپ کی اجازت سے۔",
                  bg="#100b0e",fg="#f2bd55",wraplength=760).pack(pady=12)
         self._btn(p,"Create an AI code-improvement request",self.code_upgrade_request)
-        self._btn(p,"Back up Jarvis settings and plugin data",self.backup_data)\n        self._btn(p,"Full backup: user data + project source",self.backup_full_project)
+        self._btn(p,"Back up Jarvis settings and plugin data",self.backup_data)
+        self._btn(p,"Full backup: user data + project source",self.backup_full_project)
         self._btn(p,"Restore settings / plugin backup",self.restore_data)
         self._btn(p,"Check and download latest Windows release",self.download_update)
         tk.Label(p,text="نوٹ: Code Lab تبدیلی کی تجویز محفوظ کرتا ہے؛ خودکار source-code editing ابھی فعال نہیں۔",

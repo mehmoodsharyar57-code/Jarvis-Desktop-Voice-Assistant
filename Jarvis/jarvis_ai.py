@@ -15,9 +15,9 @@ from pathlib import Path
 from datetime import datetime
 
 APP = "SHEHARYAR JARVIS AI — 59 KING Edition"
-BLUE = "#082b60"
-BG = "#071a38"
-CYAN = "#8edcff"
+BLUE = "#8b1e1e"  # armor red
+BG = "#101316"   # graphite
+CYAN = "#f2bd55" # gold
 
 try:
     import psutil
@@ -68,7 +68,7 @@ class JarvisApp(tk.Tk):
         tk.Label(head,text="♛  SHEHARYAR JARVIS AI",bg=BLUE,fg="white",font=("Segoe UI",22,"bold")).pack(side="left",padx=20,pady=12)
         tk.Label(head,text="59 KING EDITION  •  DESKTOP CONTROL",bg=BLUE,fg=CYAN,font=("Segoe UI",10,"bold")).pack(side="left",padx=10)
         body=tk.Frame(self,bg=BG); body.pack(fill="both",expand=True,padx=14,pady=14)
-        left=tk.Frame(body,bg="#102c55",width=235); left.pack(side="left",fill="y",padx=(0,12))
+        left=tk.Frame(body,bg="#25191a",width=235); left.pack(side="left",fill="y",padx=(0,12))
         tk.Label(left,text="SYSTEM STATUS",bg="#102c55",fg=CYAN,font=("Segoe UI",11,"bold")).pack(anchor="w",padx=14,pady=(16,8))
         self.health=tk.StringVar(value="چیک ہو رہا ہے...")
         tk.Label(left,textvariable=self.health,bg="#102c55",fg="white",justify="left",wraplength=205,font=("Segoe UI",10)).pack(anchor="w",padx=14)
@@ -76,13 +76,13 @@ class JarvisApp(tk.Tk):
         tk.Label(left,text="QUICK ACTIONS",bg="#102c55",fg=CYAN,font=("Segoe UI",11,"bold")).pack(anchor="w",padx=14,pady=(12,8))
         for label,cmd in [("Open YouTube",lambda:self.open_url("https://www.youtube.com")),("Open Chrome",self.open_chrome),("Choose file to copy",self.copy_file),("Copy to USB",self.copy_to_usb),("Take screenshot",self.screenshot)]:
             ttk.Button(left,text=label,command=cmd).pack(fill="x",padx=12,pady=4)
-        right=tk.Frame(body,bg="#f4f7fb"); right.pack(side="left",fill="both",expand=True)
+        right=tk.Frame(body,bg="#15191f"); right.pack(side="left",fill="both",expand=True)
         tk.Label(right,text="JARVIS COMMAND CENTER",bg="#f4f7fb",fg=BLUE,font=("Segoe UI",15,"bold")).pack(anchor="w",padx=16,pady=(14,4))
-        self.log=tk.Text(right,height=20,wrap="word",font=("Segoe UI",10),bg="white",fg="#17243b",relief="flat")
+        self.log=tk.Text(right,height=20,wrap="word",font=("Segoe UI",10),bg="#0b0e12",fg="#edf2f7",relief="flat")
         self.log.pack(fill="both",expand=True,padx=14,pady=8)
         row=tk.Frame(right,bg="#f4f7fb"); row.pack(fill="x",padx=14,pady=(0,8))
         self.command=tk.StringVar()
-        ent=ttk.Entry(row,textvariable=self.command,font=("Segoe UI",11)); ent.pack(side="left",fill="x",expand=True,ipady=7)
+        ent=ttk.Entry(row,textvariable=self.command,font=("Segoe UI",11)); self.add_paste_support(ent); ent.pack(side="left",fill="x",expand=True,ipady=7)
         ent.bind("<Return>",lambda e:self.run_command())
         ttk.Button(row,text="Run command",command=self.run_command).pack(side="left",padx=6)
         ttk.Button(row,text="🎙 Voice",command=self.listen_voice).pack(side="left")
@@ -90,10 +90,61 @@ class JarvisApp(tk.Tk):
         ttk.Button(row,text="🔌 Connect",command=self.universal_connect).pack(side="left",padx=3)
         ttk.Button(row,text="🧠 Code Lab",command=self.code_lab).pack(side="left",padx=3)
         ttk.Button(row,text="🎨 Theme",command=self.customize_interface).pack(side="left",padx=3)
-        tk.Label(right,text="ماؤس: کلک، ڈبل کلک، دائیں کلک، اوپر/نیچے/بائیں/دائیں | کی بورڈ: لکھو ...، انٹر، کاپی، پیسٹ، سب منتخب",bg="#f4f7fb",fg="#52657d",font=("Segoe UI",9)).pack(anchor="w",padx=16,pady=(0,8))
+        tk.Label(right,text="ماؤس: کلک، ڈبل کلک، دائیں کلک، اوپر/نیچے/بائیں/دائیں | کی بورڈ: لکھو ...، انٹر، کاپی، پیسٹ، سب منتخب",bg="#f4f7fb",fg="#aeb8c4",font=("Segoe UI",9)).pack(anchor="w",padx=16,pady=(0,8))
         tk.Label(right,text="مثال: یوٹیوب کھولو | گوگل پر موسم تلاش کرو | سسٹم رپورٹ | اسکرین شاٹ",bg="#f4f7fb",fg="#52657d",font=("Segoe UI",9)).pack(anchor="w",padx=16,pady=(0,12))
         self.status=tk.StringVar(value="Ready • Local desktop assistant")
         tk.Label(self,textvariable=self.status,bg=BLUE,fg="white",anchor="w",padx=12,pady=7).pack(fill="x")
+
+    def add_paste_support(self, widget):
+        """Reliable clipboard paste for Tk/ttk single-line input fields."""
+        def paste(_event=None):
+            try:
+                value = widget.clipboard_get()
+                try:
+                    start = widget.index("sel.first")
+                    end = widget.index("sel.last")
+                    widget.delete(start, end)
+                except Exception:
+                    pass
+                widget.insert("insert", value)
+                return "break"
+            except Exception:
+                try:
+                    widget.event_generate("<<Paste>>")
+                except Exception:
+                    pass
+                return "break"
+
+        def select_all(_event=None):
+            try:
+                widget.select_range(0, "end")
+                widget.icursor("end")
+                return "break"
+            except Exception:
+                return None
+
+        widget.bind("<Control-v>", paste)
+        widget.bind("<Control-V>", paste)
+        widget.bind("<Shift-Insert>", paste)
+        widget.bind("<Control-a>", select_all)
+        widget.bind("<Control-A>", select_all)
+
+        menu = tk.Menu(widget, tearoff=0)
+        menu.add_command(label="Paste", command=paste)
+        menu.add_command(label="Select all", command=select_all)
+        menu.add_command(label="Copy", command=lambda: widget.event_generate("<<Copy>>"))
+        menu.add_command(label="Cut", command=lambda: widget.event_generate("<<Cut>>"))
+        def show_menu(event):
+            try:
+                widget.focus_set()
+                menu.tk_popup(event.x_root, event.y_root)
+            finally:
+                try:
+                    menu.grab_release()
+                except Exception:
+                    pass
+        widget.bind("<Button-3>", show_menu)
+        return widget
 
     def log_line(self,text):
         self.log.insert("end",f"[{datetime.now():%H:%M:%S}] {text}\n")
@@ -319,9 +370,9 @@ class JarvisApp(tk.Tk):
         tk.Label(win,text="ADD APP OR WEBSITE",font=("Segoe UI",15,"bold"),fg=BLUE).pack(pady=12)
         name=tk.StringVar(); target=tk.StringVar()
         tk.Label(win,text="Connection name").pack(anchor="w",padx=18)
-        ttk.Entry(win,textvariable=name).pack(fill="x",padx=18,pady=4)
+        name_entry=ttk.Entry(win,textvariable=name); self.add_paste_support(name_entry); name_entry.pack(fill="x",padx=18,pady=4)
         tk.Label(win,text="Website URL or EXE path").pack(anchor="w",padx=18)
-        ttk.Entry(win,textvariable=target).pack(fill="x",padx=18,pady=4)
+        target_entry=ttk.Entry(win,textvariable=target); self.add_paste_support(target_entry); target_entry.pack(fill="x",padx=18,pady=4)
         def browse():
             p=filedialog.askopenfilename(filetypes=[("Windows apps","*.exe")])
             if p: target.set(p)
@@ -349,14 +400,14 @@ class JarvisApp(tk.Tk):
             ttk.Button(win,text="Open • "+item.get("name","App"),command=launch).pack(fill="x",padx=18,pady=3)
 
     def customize_interface(self):
-        win=tk.Toplevel(self); win.title("59 KING Theme Studio"); win.geometry("380x260")
-        theme=tk.StringVar(value=self.settings.get("theme","Royal Blue"))
-        tk.Label(win,text="CHOOSE INTERFACE THEME",font=("Segoe UI",14,"bold"),fg=BLUE).pack(pady=18)
-        ttk.Combobox(win,textvariable=theme,values=["Royal Blue","Dark","Light"],state="readonly").pack(fill="x",padx=24,pady=8)
+        win=tk.Toplevel(self); win.title("59 KING Theme Studio"); win.geometry("420x280"); win.configure(bg="#15191f")
+        theme=tk.StringVar(value=self.settings.get("theme","Iron Man Armor"))
+        tk.Label(win,text="CHOOSE JARVIS ARMOR THEME",font=("Segoe UI",14,"bold"),fg="#f2bd55",bg="#15191f").pack(pady=18)
+        ttk.Combobox(win,textvariable=theme,values=["Iron Man Armor","Royal Blue","Dark","Light"],state="readonly").pack(fill="x",padx=24,pady=8)
         def save():
             self.settings["theme"]=theme.get()
             self.config_path.write_text(json.dumps(self.settings,ensure_ascii=False,indent=2),encoding="utf-8")
-            messagebox.showinfo("Saved","Theme preference saved. Restart the app to apply it consistently.")
+            messagebox.showinfo("Saved","Theme preference محفوظ ہو گئی ہے۔ نئی رنگت اگلی بار ایپ کھولنے پر مکمل لاگو ہوگی۔")
             win.destroy()
         ttk.Button(win,text="Save theme",command=save).pack(pady=12)
 
@@ -457,29 +508,117 @@ class JarvisApp(tk.Tk):
             self.ask_ai(q)
 
     def open_settings(self):
-        win=tk.Toplevel(self); win.title("AI Providers & Plugins"); win.geometry("510x440"); win.configure(bg="#f4f7fb"); win.transient(self); win.grab_set()
-        tk.Label(win,text="AI PROVIDER / PLUGIN SETTINGS",bg="#f4f7fb",fg=BLUE,font=("Segoe UI",14,"bold")).pack(anchor="w",padx=18,pady=16)
+        win=tk.Toplevel(self)
+        win.title("JARVIS • AI Connections")
+        win.geometry("560x590")
+        win.configure(bg="#15191f")
+        win.transient(self)
+        win.grab_set()
+
+        tk.Label(win,text="♛  JARVIS AI CONNECTIONS",bg="#15191f",fg="#f2bd55",
+                 font=("Segoe UI",16,"bold")).pack(anchor="w",padx=20,pady=(18,12))
         provider=tk.StringVar(value=self.settings.get("provider","OpenAI / ChatGPT"))
         model=tk.StringVar(value=self.settings.get("model","gpt-4o-mini"))
         key=tk.StringVar(value=self.settings.get("api_key",""))
         base=tk.StringVar(value=self.settings.get("base_url","https://api.openai.com/v1"))
         enabled=tk.BooleanVar(value=self.settings.get("enabled",True))
+        reveal=tk.BooleanVar(value=False)
+
         def field(label,var,show=None):
-            tk.Label(win,text=label,bg="#f4f7fb",fg="#203653").pack(anchor="w",padx=20,pady=(7,2))
-            e=ttk.Entry(win,textvariable=var,show=show); e.pack(fill="x",padx=20); return e
-        tk.Label(win,text="AI سروس منتخب کریں",bg="#f4f7fb",fg="#203653").pack(anchor="w",padx=20,pady=(4,2))
-        ttk.Combobox(win,textvariable=provider,values=["OpenAI / ChatGPT","Google Gemini","Custom OpenAI-compatible"],state="readonly").pack(fill="x",padx=20)
-        field("Model (مثلاً gpt-4o-mini یا gemini-2.0-flash)",model)
-        field("API Key (آپ کی اپنی Key)",key,"*")
-        field("API Base URL (Custom کے لیے)",base)
-        ttk.Checkbutton(win,text="AI گفتگو فعال رکھیں",variable=enabled).pack(anchor="w",padx=20,pady=12)
-        tk.Label(win,text="نوٹ: API Key اسی کمپیوٹر کی مقامی settings فائل میں محفوظ ہوگی۔ اسے کسی کے ساتھ شیئر نہ کریں۔ API استعمال پر چارجز لگ سکتے ہیں۔",bg="#f4f7fb",fg="#52657d",wraplength=460,justify="left").pack(padx=20,pady=5)
+            tk.Label(win,text=label,bg="#15191f",fg="#e6edf3",
+                     font=("Segoe UI",10,"bold")).pack(anchor="w",padx=22,pady=(9,3))
+            e=ttk.Entry(win,textvariable=var,show=show,font=("Segoe UI",10))
+            self.add_paste_support(e)
+            e.pack(fill="x",padx=22,ipady=5)
+            return e
+
+        tk.Label(win,text="AI سروس منتخب کریں",bg="#15191f",fg="#e6edf3").pack(anchor="w",padx=22,pady=(4,3))
+        ttk.Combobox(win,textvariable=provider,
+            values=["OpenAI / ChatGPT","Google Gemini","Custom OpenAI-compatible"],
+            state="readonly").pack(fill="x",padx=22)
+
+        field("Model name",model)
+        key_entry=field("API Key (Paste / Ctrl+V supported)",key,"*")
+        def toggle_key():
+            key_entry.configure(show="" if reveal.get() else "*")
+        ttk.Checkbutton(win,text="Show API key",variable=reveal,command=toggle_key).pack(anchor="w",padx=22,pady=(5,0))
+        field("API Base URL (Custom provider کے لیے)",base)
+
+        ttk.Checkbutton(win,text="AI گفتگو فعال رکھیں",variable=enabled).pack(anchor="w",padx=22,pady=12)
+        tk.Label(win,text="API Key آپ کے اپنے کمپیوٹر پر محفوظ ہوگی۔ اسے کسی کے ساتھ شیئر نہ کریں۔ API استعمال پر provider کے چارجز لاگو ہو سکتے ہیں۔",
+                 bg="#15191f",fg="#aeb8c4",wraplength=510,justify="left").pack(padx=22,pady=5)
+
+        buttons=tk.Frame(win,bg="#15191f"); buttons.pack(fill="x",padx=22,pady=12)
+        def test():
+            if not key.get().strip():
+                messagebox.showwarning("API key","پہلے API Key پیسٹ یا درج کریں۔",parent=win)
+                key_entry.focus_set()
+                return
+            self.test_ai_connection(provider.get(),model.get().strip(),key.get().strip(),base.get().strip(),win)
+        ttk.Button(buttons,text="Test connection",command=test).pack(side="left")
         def save():
-            self.settings={"provider":provider.get(),"model":model.get().strip(),"api_key":key.get().strip(),"base_url":base.get().strip().rstrip("/"),"enabled":enabled.get()}
-            try:self.config_path.write_text(json.dumps(self.settings,ensure_ascii=False,indent=2),encoding="utf-8")
-            except Exception as e:messagebox.showerror("Settings",str(e)); return
-            self.chat_history=[]; self.say("AI فراہم کنندہ کی سیٹنگ محفوظ ہو گئی۔"); win.destroy()
-        ttk.Button(win,text="Save settings",command=save).pack(pady=12)
+            updated=dict(self.settings)
+            updated.update({
+                "provider":provider.get(),
+                "model":model.get().strip(),
+                "api_key":key.get().strip(),
+                "base_url":base.get().strip().rstrip("/"),
+                "enabled":enabled.get()
+            })
+            if not updated["model"]:
+                messagebox.showwarning("Model","Model name خالی نہیں ہو سکتا۔",parent=win)
+                return
+            if provider.get()=="Custom OpenAI-compatible":
+                url=updated["base_url"]
+                if not url.startswith(("https://","http://")):
+                    messagebox.showerror("Base URL","درست http:// یا https:// Base URL درج کریں۔",parent=win)
+                    return
+            try:
+                self.config_path.write_text(json.dumps(updated,ensure_ascii=False,indent=2),encoding="utf-8")
+            except Exception as e:
+                messagebox.showerror("Settings",str(e),parent=win)
+                return
+            self.settings=updated
+            self.chat_history=[]
+            self.say("AI کنکشن کی سیٹنگ محفوظ ہو گئی۔")
+            win.destroy()
+        ttk.Button(buttons,text="Save settings",command=save).pack(side="right")
+        ttk.Button(buttons,text="Cancel",command=win.destroy).pack(side="right",padx=8)
+
+    def test_ai_connection(self,provider,model,key,base,parent):
+        self.status.set("AI connection test...")
+        def worker():
+            try:
+                if provider=="Google Gemini":
+                    payload={"contents":[{"role":"user","parts":[{"text":"Reply with OK"}]}],
+                             "generationConfig":{"maxOutputTokens":8}}
+                    url=("https://generativelanguage.googleapis.com/v1beta/models/"
+                         +urllib.parse.quote(model,safe="")+":generateContent?key="+urllib.parse.quote(key))
+                    req=urllib.request.Request(url,data=json.dumps(payload).encode(),
+                        headers={"Content-Type":"application/json"},method="POST")
+                    with urllib.request.urlopen(req,timeout=25) as response:
+                        data=json.loads(response.read().decode("utf-8"))
+                    if not data.get("candidates"):
+                        raise RuntimeError("Provider نے کوئی جواب نہیں دیا۔")
+                else:
+                    root=(base or "https://api.openai.com/v1").rstrip("/")
+                    if not root.startswith(("https://","http://")):
+                        raise ValueError("Base URL کو http:// یا https:// سے شروع ہونا چاہیے۔")
+                    payload={"model":model,"messages":[{"role":"user","content":"Reply with OK"}],"max_tokens":8}
+                    req=urllib.request.Request(root+"/chat/completions",data=json.dumps(payload).encode(),
+                        headers={"Content-Type":"application/json","Authorization":"Bearer "+key},method="POST")
+                    with urllib.request.urlopen(req,timeout=25) as response:
+                        data=json.loads(response.read().decode("utf-8"))
+                    if not data.get("choices"):
+                        raise RuntimeError("Provider نے کوئی جواب نہیں دیا۔")
+                self.after(0,lambda:messagebox.showinfo("Connection test","کنکشن کامیاب ہے۔ API جواب موصول ہو گیا۔",parent=parent))
+            except Exception as exc:
+                safe=str(exc)
+                self.after(0,lambda:messagebox.showerror("Connection test failed",
+                    "کنکشن کامیاب نہیں ہوا۔ API Key، Model، Base URL اور انٹرنیٹ چیک کریں۔\\n\\n"+safe,parent=parent))
+            finally:
+                self.after(0,lambda:self.status.set("Ready"))
+        threading.Thread(target=worker,daemon=True).start()
 
     def ask_ai(self, user_text):
         if not self.settings.get("enabled") or not self.settings.get("api_key"):

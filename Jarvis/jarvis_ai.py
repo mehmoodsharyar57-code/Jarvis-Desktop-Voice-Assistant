@@ -9,6 +9,7 @@ import urllib.request
 import platform
 import socket
 import json
+import queue
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from pathlib import Path
@@ -40,6 +41,9 @@ class JarvisApp(tk.Tk):
         self.minsize(820, 570)
         self.configure(bg=BG)
         self.engine = None
+        self.speech_queue = queue.Queue()
+        self.speech_thread = threading.Thread(target=self._speech_worker, daemon=True)
+        self.speech_thread.start()
         self.config_path = Path(os.getenv("APPDATA", str(Path.home()))) / "SheharyarJarvis" / "settings.json"
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
         self.settings = {"provider":"OpenAI / ChatGPT","api_key":"","model":"gpt-4o-mini","base_url":"https://api.openai.com/v1","enabled":True}
@@ -56,9 +60,6 @@ class JarvisApp(tk.Tk):
             self.gui.PAUSE = 0.15
         except Exception:
             self.gui = None
-        if pyttsx3:
-            try: self.engine = pyttsx3.init()
-            except Exception: self.engine = None
         self._build()
         self.say("السلام علیکم! جاروِس تیار ہے۔ آپ اردو یا انگریزی میں حکم دے سکتے ہیں۔")
         self.after(1500, self.refresh_health)
@@ -151,11 +152,37 @@ class JarvisApp(tk.Tk):
         self.log.see("end")
     def say(self,text):
         self.log_line("JARVIS: "+text)
-        if self.engine:
-            threading.Thread(target=self._speak,args=(text,),daemon=True).start()
-    def _speak(self,text):
-        try:self.engine.say(text);self.engine.runAndWait()
-        except Exception:pass
+        if pyttsx3:
+            self.speech_queue.put(str(text))
+
+    def _speech_worker(self):
+        """Create and use the speech engine on one dedicated thread (SAPI-safe)."""
+        try:
+            if pyttsx3:
+                self.engine = pyttsx3.init()
+                self.engine.setProperty("rate", 175)
+                self.engine.setProperty("volume", 1.0)
+        except Exception as exc:
+            self.engine = None
+            try: self.after(0, lambda e=str(exc): self.log_line("VOICE ERROR: "+e))
+            except Exception: pass
+        while True:
+            text = self.speech_queue.get()
+            if text is None:
+                self.speech_queue.task_done()
+                break
+            try:
+                if self.engine:
+                    self.engine.say(text)
+                    self.engine.runAndWait()
+                else:
+                    try: self.after(0, lambda: self.log_line("VOICE ERROR: Speech engine is unavailable."))
+                    except Exception: pass
+            except Exception as exc:
+                try: self.after(0, lambda e=str(exc): self.log_line("VOICE ERROR: "+e))
+                except Exception: pass
+            finally:
+                self.speech_queue.task_done()
     def open_url(self,url):
         webbrowser.open(url); self.say("ویب سائٹ کھول رہا ہوں۔")
     def open_chrome(self):
@@ -291,7 +318,7 @@ class JarvisApp(tk.Tk):
     def open_plugin_store(self):
         win=tk.Toplevel(self); win.title("59 KING Plugin Store"); win.geometry("480x420")
         tk.Label(win,text="59 KING • QUICK CONNECT",font=("Segoe UI",16,"bold"),fg=BLUE).pack(pady=12)
-        tk.Label(win,text="یہ سروسز ویب پر کھلیں گی؛ مکمل مقامی پلگ اِن نہیں ہیں۔").pack(pady=4)
+        tk.Label(win,text="یہ صرف ویب شارٹ کٹس ہیں، حقیقی API پلگ اِن کنکشن نہیں۔").pack(pady=4)
         for name,url in [("WhatsApp Web","https://web.whatsapp.com"),("Telegram Web","https://web.telegram.org"),("VLC Player","https://www.videolan.org/vlc/"),("Discord","https://discord.com/app"),("Shotstack","https://shotstack.io/")]:
             ttk.Button(win,text="Open "+name,command=lambda u=url:self.open_url(u)).pack(fill="x",padx=25,pady=5)
 
@@ -556,6 +583,7 @@ class JarvisApp(tk.Tk):
                 return
             self.test_ai_connection(provider.get(),model.get().strip(),key.get().strip(),base.get().strip(),win)
         ttk.Button(buttons,text="Test connection",command=test).pack(side="left")
+        ttk.Button(buttons,text="Test Jarvis voice",command=lambda:self.say("السلام علیکم! جاروِس کی آواز کا ٹیسٹ ہے۔")).pack(side="left",padx=6)
         def save():
             updated=dict(self.settings)
             updated.update({
@@ -648,7 +676,9 @@ class JarvisApp(tk.Tk):
                     with urllib.request.urlopen(req,timeout=45) as resp:data=json.loads(resp.read().decode())
                     answer=data["candidates"][0]["content"]["parts"][0]["text"]
                 else:
-                    base=self.settings.get("base_url","https://api.openai.com/v1")
+                    base=(self.settings.get("base_url","https://api.openai.com/v1") or "https://api.openai.com/v1").strip().rstrip("/")
+                    if not base.startswith(("https://","http://")):
+                        raise ValueError("API Base URL must start with https:// or http://")
                     payload={"model":model,"messages":[{"role":"system","content":system}]+history+[{"role":"user","content":user_text}],"temperature":0.3}
                     req=urllib.request.Request(base+"/chat/completions",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json","Authorization":"Bearer "+key},method="POST")
                     with urllib.request.urlopen(req,timeout=45) as resp:data=json.loads(resp.read().decode())
@@ -657,8 +687,14 @@ class JarvisApp(tk.Tk):
                 result=json.loads(answer[start:end+1]) if start>=0 and end>start else {"reply":answer,"action":None}
                 self.chat_history.extend([{"role":"user","content":user_text},{"role":"assistant","content":answer}])
                 self.after(0,lambda:self.handle_ai_result(result))
+            except urllib.error.HTTPError as e:
+                try: detail=e.read().decode("utf-8",errors="replace")
+                except Exception: detail=str(e)
+                detail=detail[:900]
+                self.after(0,lambda d=detail,c=e.code:self.say(f"AI API error {c}: "+d))
             except Exception as e:
-                self.after(0,lambda:self.say("AI رابطہ ناکام ہوا: "+str(e)))
+                msg=str(e)
+                self.after(0,lambda m=msg:self.say("AI رابطہ ناکام ہوا: "+m))
             finally:self.after(0,lambda:self.status.set("Ready"))
         threading.Thread(target=worker,daemon=True).start()
 

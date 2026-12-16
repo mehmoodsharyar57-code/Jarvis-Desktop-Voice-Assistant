@@ -22,8 +22,26 @@ jobs:
           pip install -r requirements-jarvis.txt
       - name: Build standalone EXE
         run: pyinstaller --noconfirm --clean --windowed --onefile --name "SHEHARYAR-JARVIS-AI-59-KING" Jarvis/jarvis_ai.py
-      - name: Upload installer executable
+      - name: Package Windows ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release/JARVIS-59-KING | Out-Null
+          Copy-Item dist/SHEHARYAR-JARVIS-AI-59-KING.exe release/JARVIS-59-KING/
+          @"
+          SHEHARYAR JARVIS AI — 59 KING Edition
+          -------------------------------------
+          Run SHEHARYAR-JARVIS-AI-59-KING.exe on Windows 10/11.
+          Features: voice input, speech output, mouse and keyboard commands,
+          ChatGPT/OpenAI, Google Gemini and custom OpenAI-compatible AI providers.
+          Open AI / Plugins in the app to enter your own provider and API key.
+          API keys are stored locally in your Windows user profile.
+          AI providers require internet access and may charge for API usage.
+          Mouse/keyboard automation uses PyAutoGUI fail-safe: move the mouse
+          to the top-left corner to interrupt automation.
+          "@ | Set-Content -Encoding UTF8 release/JARVIS-59-KING/README.txt
+          Compress-Archive -Path release/JARVIS-59-KING/* -DestinationPath release/SHEHARYAR-JARVIS-AI-59-KING-Windows.zip -Force
+      - name: Upload Windows ZIP package
         uses: actions/upload-artifact@v4
         with:
-          name: SHEHARYAR-JARVIS-AI-Windows
-          path: dist/SHEHARYAR-JARVIS-AI-59-KING.exe
+          name: SHEHARYAR-JARVIS-AI-Windows-ZIP
+          path: release/SHEHARYAR-JARVIS-AI-59-KING-Windows.zip

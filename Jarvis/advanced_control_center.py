@@ -41,6 +41,18 @@ class AdvancedControlCenter:
         tabs.add(self.screen_tab, text="Screen Assistant")
         self._files_ui(); self._plugins_ui(); self._maintenance_ui(); self._screen_ui()
 
+        # Additive productivity suite; existing tabs and functions remain unchanged.
+        ttk.Button(self.win, text="♛  Open 59 KING Productivity Suite (15 features)",
+                   command=self.open_productivity_suite).pack(fill="x", padx=12, pady=(0, 10))
+
+    def open_productivity_suite(self):
+        try:
+            from productivity_suite import ProductivitySuite
+            ProductivitySuite(self.app)
+        except Exception as exc:
+            messagebox.showerror("Productivity Suite", "ماڈیول لوڈ نہیں ہو سکا: " + str(exc), parent=self.win)
+
+
     def _btn(self, parent, label, command):
         ttk.Button(parent, text=label, command=command).pack(fill="x", padx=18, pady=6)
 

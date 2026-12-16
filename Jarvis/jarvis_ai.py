@@ -685,9 +685,20 @@ class JarvisApp(tk.Tk):
             return e
 
         tk.Label(win,text="AI سروس منتخب کریں",bg="#15191f",fg="#e6edf3").pack(anchor="w",padx=22,pady=(4,3))
-        ttk.Combobox(win,textvariable=provider,
-            values=["OpenAI / ChatGPT","Google Gemini","Custom OpenAI-compatible"],
-            state="readonly").pack(fill="x",padx=22)
+        provider_box=ttk.Combobox(win,textvariable=provider,
+            values=["OpenAI / ChatGPT","Google Gemini","DeepSeek AI","Claude AI","Cloud AI / Custom","Custom OpenAI-compatible"],
+            state="readonly")
+        provider_box.pack(fill="x",padx=22)
+        provider_defaults={
+            "OpenAI / ChatGPT":("gpt-4o-mini","https://api.openai.com/v1"),
+            "Google Gemini":("gemini-2.0-flash","https://generativelanguage.googleapis.com"),
+            "DeepSeek AI":("deepseek-chat","https://api.deepseek.com"),
+            "Claude AI":("claude-3-5-haiku-latest","https://api.anthropic.com")}
+        def provider_changed(_event=None):
+            if provider.get() in provider_defaults:
+                model.set(provider_defaults[provider.get()][0])
+                base.set(provider_defaults[provider.get()][1])
+        provider_box.bind("<<ComboboxSelected>>",provider_changed)
 
         field("Model name",model)
         key_entry=field("API Key (Paste / Ctrl+V supported)",key,"*")
@@ -721,11 +732,13 @@ class JarvisApp(tk.Tk):
             if not updated["model"]:
                 messagebox.showwarning("Model","Model name خالی نہیں ہو سکتا۔",parent=win)
                 return
-            if provider.get()=="Custom OpenAI-compatible":
+            if provider.get() in ("Custom OpenAI-compatible","Cloud AI / Custom"):
                 url=updated["base_url"]
                 if not url.startswith(("https://","http://")):
                     messagebox.showerror("Base URL","درست http:// یا https:// Base URL درج کریں۔",parent=win)
                     return
+            elif provider.get() in provider_defaults:
+                updated["base_url"]=provider_defaults[provider.get()][1]
             try:
                 self.config_path.write_text(json.dumps(updated,ensure_ascii=False,indent=2),encoding="utf-8")
             except Exception as e:
@@ -743,16 +756,17 @@ class JarvisApp(tk.Tk):
         def worker():
             try:
                 if provider=="Google Gemini":
-                    payload={"contents":[{"role":"user","parts":[{"text":"Reply with OK"}]}],
-                             "generationConfig":{"maxOutputTokens":8}}
-                    url=("https://generativelanguage.googleapis.com/v1beta/models/"
-                         +urllib.parse.quote(model,safe="")+":generateContent?key="+urllib.parse.quote(key))
-                    req=urllib.request.Request(url,data=json.dumps(payload).encode(),
-                        headers={"Content-Type":"application/json"},method="POST")
-                    with urllib.request.urlopen(req,timeout=25) as response:
-                        data=json.loads(response.read().decode("utf-8"))
-                    if not data.get("candidates"):
-                        raise RuntimeError("Provider نے کوئی جواب نہیں دیا۔")
+                    payload={"contents":[{"role":"user","parts":[{"text":"Reply with OK"}]}],"generationConfig":{"maxOutputTokens":8}}
+                    url="https://generativelanguage.googleapis.com/v1beta/models/"+urllib.parse.quote(model,safe="")+":generateContent?key="+urllib.parse.quote(key)
+                    req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"},method="POST")
+                    with urllib.request.urlopen(req,timeout=25) as response: data=json.loads(response.read().decode("utf-8"))
+                    if not data.get("candidates"): raise RuntimeError("Provider نے کوئی جواب نہیں دیا۔")
+                elif provider=="Claude AI":
+                    payload={"model":model,"max_tokens":16,"messages":[{"role":"user","content":"Reply with OK"}]}
+                    req=urllib.request.Request("https://api.anthropic.com/v1/messages",data=json.dumps(payload).encode(),
+                        headers={"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01"},method="POST")
+                    with urllib.request.urlopen(req,timeout=25) as response: data=json.loads(response.read().decode("utf-8"))
+                    if not data.get("content"): raise RuntimeError("Claude نے کوئی جواب نہیں دیا۔")
                 else:
                     root=(base or "https://api.openai.com/v1").rstrip("/")
                     if not root.startswith(("https://","http://")):
@@ -791,15 +805,21 @@ class JarvisApp(tk.Tk):
                 "type_text with text. Never invent an action outside this allowlist. If the user asks to delete files, send messages, make purchases, shut down, or perform risky changes, do not execute; ask for confirmation in reply.")
                 history=self.chat_history[-10:]
                 if provider=="Google Gemini":
-                    contents=[]
-                    for item in history:
-                        contents.append({"role":"user" if item["role"]=="user" else "model","parts":[{"text":item["content"]}]})
+                    contents=[{"role":"user" if item["role"]=="user" else "model","parts":[{"text":item["content"]}]} for item in history]
                     contents.append({"role":"user","parts":[{"text":user_text}]})
                     payload={"system_instruction":{"parts":[{"text":system}]},"contents":contents,"generationConfig":{"temperature":0.3}}
-                    url="https://generativelanguage.googleapis.com/v1beta/models/"+urllib.parse.quote(model,safe="") + ":generateContent?key="+urllib.parse.quote(key)
+                    url="https://generativelanguage.googleapis.com/v1beta/models/"+urllib.parse.quote(model,safe="")+":generateContent?key="+urllib.parse.quote(key)
                     req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"},method="POST")
                     with urllib.request.urlopen(req,timeout=45) as resp:data=json.loads(resp.read().decode())
                     answer=data["candidates"][0]["content"]["parts"][0]["text"]
+                elif provider=="Claude AI":
+                    msgs=[{"role":x["role"],"content":x["content"]} for x in history if x["role"] in ("user","assistant")]
+                    msgs.append({"role":"user","content":user_text})
+                    payload={"model":model,"max_tokens":1200,"system":system,"messages":msgs}
+                    req=urllib.request.Request("https://api.anthropic.com/v1/messages",data=json.dumps(payload).encode(),
+                        headers={"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01"},method="POST")
+                    with urllib.request.urlopen(req,timeout=45) as resp:data=json.loads(resp.read().decode())
+                    answer="".join(p.get("text","") for p in data.get("content",[]) if p.get("type")=="text")
                 else:
                     base=(self.settings.get("base_url","https://api.openai.com/v1") or "https://api.openai.com/v1").strip().rstrip("/")
                     if not base.startswith(("https://","http://")):

@@ -174,6 +174,99 @@ class ClipboardHistory:
         return list(self.items)
 
 
+class VoiceAuthenticator:
+    """Optional local speaker-pattern check; not a substitute for Windows sign-in."""
+    def __init__(self, path: Path = APP_DIR / "voice_profile.json"):
+        self.path = path
+
+    @staticmethod
+    def _record(seconds=3):
+        try:
+            import sounddevice as sd
+            import numpy as np
+        except Exception as exc:
+            raise RuntimeError("Voice authentication needs sounddevice and numpy") from exc
+        audio = sd.rec(int(seconds * 16000), samplerate=16000, channels=1, dtype="float32")
+        sd.wait()
+        samples = audio.reshape(-1)
+        if len(samples) < 16000 or float(np.max(np.abs(samples))) < 0.008:
+            raise RuntimeError("آواز بہت کم یا خاموش ہے؛ دوبارہ کوشش کریں۔")
+        spectrum = np.abs(np.fft.rfft(samples * np.hanning(len(samples))))
+        bands = np.array_split(spectrum, 24)
+        features = np.array([float(np.log1p(np.mean(b))) for b in bands], dtype="float64")
+        norm = float(np.linalg.norm(features))
+        return (features / norm).tolist() if norm else features.tolist()
+
+    def enroll(self):
+        samples = [self._record() for _ in range(3)]
+        profile = [sum(row[i] for row in samples) / len(samples) for i in range(len(samples[0]))]
+        self.path.write_text(json.dumps({"profile": profile, "created": datetime.now().isoformat()}), encoding="utf-8")
+        return True
+
+    def verify(self, threshold=0.96):
+        if not self.path.exists():
+            raise RuntimeError("پہلے اپنی آواز رجسٹر کریں۔")
+        saved = json.loads(self.path.read_text(encoding="utf-8"))["profile"]
+        current = self._record()
+        score = sum(a*b for a, b in zip(saved, current))
+        return {"matched": score >= threshold, "score": round(score, 4)}
+
+
+class AutoErrorRepair:
+    """Conservative repair helper: validates and backs up reviewed Python changes."""
+    def __init__(self, error_monitor: ErrorMonitor):
+        self.errors = error_monitor
+        self.backup_dir = APP_DIR / "repair_backups"
+        self.backup_dir.mkdir(parents=True, exist_ok=True)
+
+    def inspect(self):
+        return self.errors.recent(200)
+
+    def validate_python(self, source: str):
+        compile(source, "<jarvis-repair-preview>", "exec")
+        return True
+
+    def apply_reviewed_python(self, target, replacement: str):
+        path = Path(target).resolve()
+        if path.suffix.lower() != ".py" or not path.is_file():
+            raise ValueError("صرف موجودہ Python فائل کی مرمت کی اجازت ہے۔")
+        self.validate_python(replacement)
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        backup = self.backup_dir / (path.name + "." + stamp + ".bak")
+        shutil.copy2(path, backup)
+        temp = path.with_suffix(path.suffix + ".repair-tmp")
+        temp.write_text(replacement, encoding="utf-8")
+        os.replace(temp, path)
+        return str(backup)
+
+
+class SelfUpdateManager:
+    """Downloads a user-supplied update only after SHA-256 validation."""
+    def download_verified(self, url: str, expected_sha256: str, destination):
+        from urllib.request import urlopen
+        if not url.startswith("https://"):
+            raise ValueError("صرف HTTPS اپ ڈیٹ لنک قبول ہے۔")
+        if len(expected_sha256) != 64:
+            raise ValueError("درست SHA-256 ہیش درکار ہے۔")
+        dest = Path(destination).expanduser()
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        temp = dest.with_suffix(dest.suffix + ".download")
+        digest = hashlib.sha256()
+        with urlopen(url, timeout=30) as response, temp.open("wb") as out:
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                digest.update(chunk)
+                out.write(chunk)
+        actual = digest.hexdigest()
+        if actual.casefold() != expected_sha256.casefold():
+            temp.unlink(missing_ok=True)
+            raise ValueError("اپ ڈیٹ ہیش درست نہیں؛ فائل حذف کر دی گئی۔")
+        os.replace(temp, dest)
+        return str(dest)
+
+
 class AdvancedFeatureServices:
     """Service container used by the Jarvis UI and future integrations."""
     FEATURE_NAMES = [
@@ -192,6 +285,9 @@ class AdvancedFeatureServices:
         self.plugins = PluginRegistry()
         self.file_search = FileSearch()
         self.clipboard = ClipboardHistory()
+        self.voice_auth = VoiceAuthenticator()
+        self.auto_repair = AutoErrorRepair(self.errors)
+        self.self_updater = SelfUpdateManager()
         self.offline_mode = False
         self.provider = "OpenAI / ChatGPT"
         self._wake_listener = None

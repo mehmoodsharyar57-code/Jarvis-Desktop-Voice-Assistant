@@ -9,7 +9,7 @@ import urllib.request
 import platform
 import socket
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog, messagebox, simpledialog
 from pathlib import Path
 from datetime import datetime
 
@@ -181,7 +181,7 @@ class JarvisApp(tk.Tk):
         elif any(x in q for x in ["copy file","فائل کاپی"]):self.copy_file()
         elif any(x in q for x in ["usb","یو ایس بی","فلیش"]):self.copy_to_usb()
         elif any(x in q for x in ["download","ڈاؤنلوڈ"]):
-            url=__import__(" tkinter").simpledialog.askstring("Direct download","Paste a direct file URL (not a protected streaming page):")
+            url=simpledialog.askstring("Direct download","Paste a direct file URL (not a protected streaming page):")
             if url:self.download_direct(url)
         elif any(x in q for x in ["shutdown","بند کر دو","کمپیوٹر بند"]):
             if messagebox.askyesno("Confirm shutdown","کیا واقعی کمپیوٹر بند کرنا ہے؟"):

@@ -39,6 +39,13 @@ class JarvisApp(tk.Tk):
         self.minsize(820, 570)
         self.configure(bg=BG)
         self.engine = None
+        try:
+            import pyautogui
+            self.gui = pyautogui
+            self.gui.FAILSAFE = True
+            self.gui.PAUSE = 0.15
+        except Exception:
+            self.gui = None
         if pyttsx3:
             try: self.engine = pyttsx3.init()
             except Exception: self.engine = None
@@ -69,6 +76,7 @@ class JarvisApp(tk.Tk):
         ent.bind("<Return>",lambda e:self.run_command())
         ttk.Button(row,text="Run command",command=self.run_command).pack(side="left",padx=6)
         ttk.Button(row,text="🎙 Voice",command=self.listen_voice).pack(side="left")
+        tk.Label(right,text="ماؤس: کلک، ڈبل کلک، دائیں کلک، اوپر/نیچے/بائیں/دائیں | کی بورڈ: لکھو ...، انٹر، کاپی، پیسٹ، سب منتخب",bg="#f4f7fb",fg="#52657d",font=("Segoe UI",9)).pack(anchor="w",padx=16,pady=(0,8))
         tk.Label(right,text="مثال: یوٹیوب کھولو | گوگل پر موسم تلاش کرو | سسٹم رپورٹ | اسکرین شاٹ",bg="#f4f7fb",fg="#52657d",font=("Segoe UI",9)).pack(anchor="w",padx=16,pady=(0,12))
         self.status=tk.StringVar(value="Ready • Local desktop assistant")
         tk.Label(self,textvariable=self.status,bg=BLUE,fg="white",anchor="w",padx=12,pady=7).pack(fill="x")
@@ -162,10 +170,59 @@ class JarvisApp(tk.Tk):
             except Exception as e:self.after(0,lambda:messagebox.showwarning("Voice input",str(e)))
             finally:self.after(0,lambda:self.status.set("Ready"))
         threading.Thread(target=worker,daemon=True).start()
+    def desktop_control(self, q):
+        if not self.gui:
+            self.say("ماؤس اور کی بورڈ کنٹرول کے لیے PyAutoGUI دستیاب نہیں۔")
+            return True
+        g = self.gui
+        if any(x in q for x in ["ماؤس","mouse","کرسر","cursor","کلک","click","اسکرول","scroll"]):
+            px, py = g.position()
+            step = 80
+            if any(w in q for w in ["اوپر","up"]): g.moveTo(px, max(0, py-step))
+            elif any(w in q for w in ["نیچے","down"]): g.moveTo(px, py+step)
+            elif any(w in q for w in ["بائیں","left"]): g.moveTo(max(0, px-step), py)
+            elif any(w in q for w in ["دائیں","right"]): g.moveTo(px+step, py)
+            elif any(w in q for w in ["ڈبل","double"]): g.doubleClick()
+            elif any(w in q for w in ["دائیں کلک","right click"]): g.rightClick()
+            elif any(w in q for w in ["اسکرول اوپر","scroll up"]): g.scroll(5)
+            elif any(w in q for w in ["اسکرول نیچے","scroll down"]): g.scroll(-5)
+            elif any(w in q for w in ["کلک","click"]): g.click()
+            else:
+                self.say("ماؤس کا حکم واضح نہیں۔ کہیں: ماؤس اوپر، نیچے، بائیں، دائیں، کلک یا ڈبل کلک۔")
+                return True
+            self.say("ماؤس کا حکم مکمل ہو گیا۔")
+            return True
+        if any(w in q for w in ["کی بورڈ","keyboard","انٹر","enter","ایسکیپ","escape","کاپی","copy","پیسٹ","paste","سب منتخب","select all","لکھو ","type "]):
+            if "لکھو " in q or "type " in q:
+                marker = "لکھو " if "لکھو " in q else "type "
+                value = q.split(marker,1)[1].strip()
+                if value:
+                    self.clipboard_clear()
+                    self.clipboard_append(value)
+                    g.hotkey("ctrl","v")
+                    self.say("آپ کا متن لکھ دیا ہے۔")
+                return True
+            keys = {
+                "انٹر":"enter", "enter":"enter", "ایسکیپ":"esc", "escape":"esc",
+                "کاپی":"ctrl+c", "copy":"ctrl+c", "پیسٹ":"ctrl+v", "paste":"ctrl+v",
+                "سب منتخب":"ctrl+a", "select all":"ctrl+a",
+                "محفوظ":"ctrl+s", "save":"ctrl+s", "واپس":"alt+left", "back":"alt+left"
+            }
+            for phrase, key in keys.items():
+                if phrase in q:
+                    if "+" in key: g.hotkey(*key.split("+"))
+                    else: g.press(key)
+                    self.say("کی بورڈ کا حکم مکمل ہو گیا۔")
+                    return True
+            self.say("کی بورڈ حکم واضح نہیں۔ مثال: انٹر دباؤ، کاپی، پیسٹ، سب منتخب یا لکھو السلام علیکم۔")
+            return True
+        return False
+
     def run_command(self):
         q=self.command.get().strip().lower()
         if not q:return
         self.log_line("YOU: "+q); self.command.set("")
+        if self.desktop_control(q): return
         if any(x in q for x in ["youtube","یوٹیوب"]):
             if any(x in q for x in ["search","تلاش","ڈھونڈ"]):
                 term=q
@@ -191,7 +248,13 @@ class JarvisApp(tk.Tk):
                 subprocess.Popen("shutdown /r /t 5",shell=True)
         elif any(x in q for x in ["help","مدد","کیا کر سکتے"]):
             self.say("میں یوٹیوب اور ویب سرچ کھول سکتا ہوں، سسٹم رپورٹ دکھا سکتا ہوں، اسکرین شاٹ لے سکتا ہوں اور فائلیں کاپی کر سکتا ہوں۔")
-        else:self.say("یہ کمانڈ ابھی شامل نہیں۔ مدد لکھیں تاکہ دستیاب کمانڈز دیکھ سکیں۔")
+        elif any(x in q for x in ["السلام علیکم","ہیلو","hello","hi"]):
+            self.say("وعلیکم السلام! میں حاضر ہوں۔ آپ مجھ سے عام اردو میں بات کر سکتے ہیں اور ڈیسک ٹاپ کے کاموں کے لیے حکم دے سکتے ہیں۔")
+        elif any(x in q for x in ["آپ کون","تم کون","who are you"]):
+            self.say("میں شیہریار جاروِس ہوں، آپ کا ڈیسک ٹاپ اسسٹنٹ۔")
+        elif any(x in q for x in ["وقت کیا","ٹائم","time"]):
+            self.say("اس وقت " + datetime.now().strftime("%I:%M %p") + " ہو رہے ہیں۔")
+        else:self.say("میں نے آپ کی بات سنی، لیکن مکمل AI گفتگو والا ماڈل ابھی منسلک نہیں۔ آپ ماؤس، کی بورڈ یا دستیاب ڈیسک ٹاپ کمانڈ دے سکتے ہیں۔")
 
 if __name__=="__main__":
     JarvisApp().mainloop()

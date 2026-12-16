@@ -44,7 +44,17 @@ class AdvancedControlCenter:
         self._btn(p,"Create a new folder",self.create_folder)
         self._btn(p,"Move a file (asks before moving)",self.move_file)
         self._btn(p,"Open a file or application (asks first)",self.open_item)
-        self._btn(p,"Open a folder",lambda:os.startfile(filedialog.askdirectory()) if sys.platform=="win32" else None)
+        self._btn(p,"Open a folder",self.open_folder)
+
+    def open_folder(self):
+        folder=filedialog.askdirectory(title="Choose folder to open")
+        if not folder:return
+        try:
+            if sys.platform=="win32": os.startfile(folder)
+            elif sys.platform=="darwin": subprocess.Popen(["open",folder])
+            else: subprocess.Popen(["xdg-open",folder])
+        except Exception as exc:
+            messagebox.showerror("Open folder",str(exc),parent=self.win)
 
     def search_files(self):
         root=filedialog.askdirectory(title="Choose folder to search")
@@ -166,7 +176,7 @@ class AdvancedControlCenter:
         tk.Label(p,text="کوڈ اپ گریڈ، اپ ڈیٹ اور بیک اپ — تمام تبدیلیاں آپ کی اجازت سے۔",
                  bg="#100b0e",fg="#f2bd55",wraplength=760).pack(pady=12)
         self._btn(p,"Create an AI code-improvement request",self.code_upgrade_request)
-        self._btn(p,"Back up Jarvis settings and plugin data",self.backup_data)
+        self._btn(p,"Back up Jarvis settings and plugin data",self.backup_data)\n        self._btn(p,"Full backup: user data + project source",self.backup_full_project)
         self._btn(p,"Restore settings / plugin backup",self.restore_data)
         self._btn(p,"Check and download latest Windows release",self.download_update)
         tk.Label(p,text="نوٹ: Code Lab تبدیلی کی تجویز محفوظ کرتا ہے؛ خودکار source-code editing ابھی فعال نہیں۔",
@@ -176,7 +186,7 @@ class AdvancedControlCenter:
         req=simpledialog.askstring("Improve Jarvis","کون سا فیچر بہتر یا شامل کرنا ہے؟",parent=self.win)
         if not req:return
         folder=Path.home()/"Documents"/"Jarvis-Feature-Requests";folder.mkdir(parents=True,exist_ok=True)
-        path=folder/"upgrade_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".txt"
+        path=folder/("upgrade_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".txt")
         path.write_text("Keep all existing features. Do not delete or replace existing code.\\nUser request:\\n"+req,encoding="utf-8")
         messagebox.showinfo("Saved","آپ کی درخواست محفوظ ہو گئی:\\n"+str(path),parent=self.win)
 
@@ -193,6 +203,40 @@ class AdvancedControlCenter:
                 else:shutil.copy2(src,out)
                 copied.append(src.name)
         messagebox.showinfo("Backup complete","محفوظ کیا: "+", ".join(copied),parent=self.win)
+
+    def backup_full_project(self):
+        dest=filedialog.askdirectory(title="Choose full backup destination")
+        if not dest:return
+        if not messagebox.askyesno("Full backup permission","Settings, plugins, feature requests, code proposals, and available project source will be copied into a ZIP backup. Continue?",parent=self.win):return
+        import zipfile
+        stamp=datetime.now().strftime("%Y%m%d_%H%M%S")
+        archive=Path(dest)/("SHEHARYAR_JARVIS_FULL_BACKUP_"+stamp+".zip")
+        project=Path(__file__).resolve().parent.parent
+        user_docs=Path.home()/"Documents"
+        sources=[
+            (APP_DIR,"UserData/SheharyarJarvis"),
+            (user_docs/"Jarvis-Feature-Requests","Documents/Jarvis-Feature-Requests"),
+            (user_docs/"Jarvis-Code-Proposals","Documents/Jarvis-Code-Proposals"),
+            (project,"ProjectSource")
+        ]
+        skipped={".git","__pycache__","venv",".venv","build","dist"}
+        added=0
+        try:
+            with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as zf:
+                for src,arcroot in sources:
+                    if not src.exists():continue
+                    if src.is_file():
+                        zf.write(src,arcroot);added+=1;continue
+                    for item in src.rglob("*"):
+                        if not item.is_file() or any(part in skipped for part in item.parts):continue
+                        try:
+                            zf.write(item, str(Path(arcroot)/item.relative_to(src)))
+                            added+=1
+                        except OSError:
+                            pass
+            messagebox.showinfo("Full backup complete",f"Files saved: {added}\\nBackup: {archive}",parent=self.win)
+        except Exception as exc:
+            messagebox.showerror("Backup failed",str(exc),parent=self.win)
 
     def restore_data(self):
         folder=filedialog.askdirectory(title="Choose Jarvis backup folder")

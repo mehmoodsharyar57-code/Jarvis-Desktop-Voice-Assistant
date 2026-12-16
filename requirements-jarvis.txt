@@ -4,3 +4,5 @@ SpeechRecognition>=3.10.0
 PyAutoGUI>=0.9.54
 PyAudio>=0.2.14
 pyinstaller>=6.0
+numpy>=1.26
+sounddevice>=0.4.6

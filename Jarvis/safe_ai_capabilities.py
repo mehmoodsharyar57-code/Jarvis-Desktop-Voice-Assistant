@@ -188,12 +188,17 @@ def apply_reviewed_files(project_dir: Path, replacements: list[dict],
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     backup_dir = Path.home() / "Documents" / "Jarvis-Code-Rollback" / stamp
     backup_dir.mkdir(parents=True, exist_ok=False)
+    manifest = []
     for dest, _ in staged:
-        if dest.exists():
-            rel = dest.relative_to(root)
+        existed = dest.exists()
+        rel = dest.relative_to(root)
+        manifest.append({"path": rel.as_posix(), "existed": existed})
+        if existed:
             saved = backup_dir / rel
             saved.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(dest, saved)
+    (backup_dir / "rollback_manifest.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8")
     try:
         for dest, content in staged:
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -215,15 +220,25 @@ def restore_project_files(project_dir: Path, backup_dir: Path, *, approved: bool
         raise CapabilityError("User approval is required before rollback.")
     root = Path(project_dir).resolve()
     backup_dir = Path(backup_dir).resolve()
+    manifest_path = backup_dir / "rollback_manifest.json"
+    if not manifest_path.is_file():
+        raise CapabilityError("Rollback manifest is missing; this folder is not a supported snapshot.")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     restored = []
-    for src in backup_dir.rglob("*"):
-        if not src.is_file():
-            continue
-        rel = src.relative_to(backup_dir)
-        dest = (root / rel).resolve()
+    for entry in manifest:
+        rel = PurePosixPath(str(entry.get("path", "")))
+        if rel.is_absolute() or ".." in rel.parts or not rel.parts or rel.parts[0] != "Jarvis":
+            raise CapabilityError("Rollback snapshot contains an unsafe path.")
+        dest = (root / Path(*rel.parts)).resolve()
         if (root / "Jarvis").resolve() not in dest.parents:
-            raise CapabilityError("Rollback archive contains an unsafe path.")
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dest)
+            raise CapabilityError("Rollback snapshot contains an unsafe path.")
+        if entry.get("existed"):
+            src = backup_dir / Path(*rel.parts)
+            if not src.is_file():
+                raise CapabilityError("A required rollback file is missing.")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest)
+        elif dest.exists() and dest.is_file():
+            dest.unlink()
         restored.append(dest)
     return restored

@@ -172,7 +172,8 @@ class JarvisApp(tk.Tk):
         toolsbar=tk.Frame(center,bg="#08070a"); toolsbar.pack(fill="x",padx=18,pady=(0,10))
         for label,cmd in [("System Info",self.refresh_health),("Calculator",lambda:self.launch_system_tool("calc")),
                           ("Notepad",lambda:self.launch_system_tool("notepad")),("Task Manager",self.show_task_manager),
-                          ("Copy File",self.copy_file),("Add App / Website",self.universal_connect)]:
+                          ("Copy File",self.copy_file),("Add App / Website",self.universal_connect),
+                          ("Improve Jarvis",self.code_lab),("Check Updates",self.check_for_updates)]:
             ttk.Button(toolsbar,text=label,command=cmd).pack(side="left",expand=True,fill="x",padx=2)
         # Right side live settings cards
         right=tk.Frame(body,bg="#050609"); right.grid(row=0,column=2,sticky="nsew")
@@ -550,13 +551,16 @@ class JarvisApp(tk.Tk):
             if not valid:
                 messagebox.showerror("Invalid","Use a website URL or an existing EXE file."); return
             items=self.settings.get("custom_plugins",[])
-            items=[x for x in items if x.get("name","").lower()!=n.lower()]
+            if any(x.get("name","").lower()==n.lower() for x in items):
+                messagebox.showwarning("Already exists","یہ نام پہلے سے موجود ہے۔ پرانی انٹری محفوظ رکھی گئی ہے۔ نیا نام منتخب کریں۔",parent=win)
+                return
             items.append({"name":n,"target":t})
             self.settings["custom_plugins"]=items
             self.config_path.write_text(json.dumps(self.settings,ensure_ascii=False,indent=2),encoding="utf-8")
             messagebox.showinfo("Saved","Connection saved."); win.destroy()
         ttk.Button(win,text="Save connection",command=save).pack(pady=6)
-        tk.Label(win,text="Saved connections",font=("Segoe UI",11,"bold")).pack(pady=8)
+        ttk.Button(win,text="Request a new feature / save for later",command=self.save_feature_request).pack(pady=4)
+        tk.Label(win,text="Saved connections (existing entries are preserved)",font=("Segoe UI",11,"bold")).pack(pady=8)
         for item in self.settings.get("custom_plugins",[]):
             def launch(x=item):
                 try:
@@ -564,6 +568,45 @@ class JarvisApp(tk.Tk):
                     else: subprocess.Popen([x["target"]])
                 except Exception as e: messagebox.showerror("Launch",str(e))
             ttk.Button(win,text="Open • "+item.get("name","App"),command=launch).pack(fill="x",padx=18,pady=3)
+
+    def save_feature_request(self):
+        request=simpledialog.askstring("Jarvis Feature Request","جاروِس میں کون سا نیا فیچر، ایپ یا ویب سائٹ شامل یا بہتر کرنی ہے؟")
+        if not request or not request.strip(): return
+        folder=Path.home()/"Documents"/"Jarvis-Feature-Requests"
+        folder.mkdir(parents=True,exist_ok=True)
+        path=folder/"pending_requests.json"
+        try:
+            items=json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+            items.append({"request":request.strip(),"created":datetime.now().isoformat(timespec="seconds"),"status":"pending"})
+            path.write_text(json.dumps(items,ensure_ascii=False,indent=2),encoding="utf-8")
+            self.say("آپ کی تبدیلی کی درخواست محفوظ ہو گئی ہے۔ انٹرنیٹ کے بغیر بھی بعد میں اس پر کام کیا جا سکتا ہے۔")
+        except Exception as exc: messagebox.showerror("Feature request",str(exc))
+
+    def check_for_updates(self):
+        self.status.set("اپ ڈیٹ چیک ہو رہی ہے...")
+        def worker():
+            try:
+                url="https://api.github.com/repos/mehmoodsharyar57-code/Jarvis-Desktop-Voice-Assistant/releases/latest"
+                req=urllib.request.Request(url,headers={"Accept":"application/vnd.github+json","User-Agent":"59-KING-Jarvis"})
+                with urllib.request.urlopen(req,timeout=12) as response: release=json.loads(response.read().decode("utf-8"))
+                tag=release.get("tag_name","")
+                assets=release.get("assets",[])
+                if not tag: raise RuntimeError("ابھی کوئی باقاعدہ ریلیز شائع نہیں ہوئی۔")
+                names="\\n".join(a.get("name","") for a in assets) or "اس ریلیز میں ڈاؤن لوڈ فائل موجود نہیں۔"
+                page=release.get("html_url","https://github.com/mehmoodsharyar57-code/Jarvis-Desktop-Voice-Assistant/releases")
+                self.after(0,lambda:self._show_update_result(tag,names,page))
+            except Exception as exc:
+                self.after(0,lambda e=str(exc):messagebox.showinfo("Update check","آن لائن اپ ڈیٹ چیک نہیں ہو سکی۔ آف لائن فیچرز چلتے رہیں گے۔\\n"+e))
+            finally:self.after(0,lambda:self.status.set("Ready"))
+        threading.Thread(target=worker,daemon=True).start()
+
+    def _show_update_result(self,tag,assets,page):
+        win=tk.Toplevel(self); win.title("59 KING • Update Center"); win.geometry("500x300")
+        tk.Label(win,text="JARVIS UPDATE CENTER",font=("Segoe UI",16,"bold"),fg="#f2bd55").pack(pady=14)
+        tk.Label(win,text="Latest release: "+tag,font=("Segoe UI",11,"bold")).pack(pady=5)
+        tk.Label(win,text="Available files:\\n"+assets,wraplength=450,justify="left").pack(pady=8)
+        tk.Label(win,text="اپ ڈیٹ سے پہلے بیک اپ رکھیں۔ انسٹالیشن آپ کی اجازت سے ہوگی۔",wraplength=450).pack(pady=6)
+        ttk.Button(win,text="Open official update page",command=lambda:self.open_url(page)).pack(pady=10)
 
     def customize_interface(self):
         win=tk.Toplevel(self); win.title("59 KING Theme Studio"); win.geometry("420x280"); win.configure(bg="#15191f")
@@ -613,7 +656,11 @@ class JarvisApp(tk.Tk):
                 except Exception as e:
                     self.after(0,lambda:(output.delete("1.0","end"),output.insert("end","AI error: "+str(e))))
             threading.Thread(target=worker,daemon=True).start()
-        ttk.Button(win,text="Generate code proposal",command=generate).pack(pady=8)
+        controls=tk.Frame(win); controls.pack(pady=8)
+        ttk.Button(controls,text="Generate code proposal (online)",command=generate).pack(side="left",padx=5)
+        ttk.Button(controls,text="Save request for later (offline)",command=self.save_feature_request).pack(side="left",padx=5)
+        tk.Label(win,text="جاروِس موجودہ فائلیں خودکار طور پر تبدیل یا حذف نہیں کرے گا؛ تبدیلی سے پہلے بیک اپ، ٹیسٹ اور آپ کی منظوری ضروری ہے۔",
+                 wraplength=610).pack(padx=12,pady=4)
 
     def run_command(self):
         q=self.command.get().strip().lower()

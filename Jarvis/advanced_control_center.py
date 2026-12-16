@@ -7,6 +7,14 @@ from datetime import datetime
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 
+try:
+    from safe_ai_capabilities import (CapabilityError, create_encrypted_backup, inspect_screen_text,
+        click_recognized_text, run_self_tests, apply_reviewed_files, restore_project_files)
+except Exception:
+    CapabilityError = RuntimeError
+    create_encrypted_backup = inspect_screen_text = click_recognized_text = None
+    run_self_tests = apply_reviewed_files = restore_project_files = None
+
 REPO_API = "https://api.github.com/repos/mehmoodsharyar57-code/Jarvis-Desktop-Voice-Assistant"
 APP_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / "SheharyarJarvis"
 ADDON_DIR = APP_DIR / "Addons"
@@ -173,15 +181,91 @@ class AdvancedControlCenter:
 
     def _maintenance_ui(self):
         p=self.maint_tab
-        tk.Label(p,text="کوڈ اپ گریڈ، اپ ڈیٹ اور بیک اپ — تمام تبدیلیاں آپ کی اجازت سے۔",
+        tk.Label(p,text="کوڈ اپ گریڈ، ٹیسٹ، محفوظ بیک اپ اور واپسی — ہر تبدیلی آپ کی منظوری سے۔",
                  bg="#100b0e",fg="#f2bd55",wraplength=760).pack(pady=12)
         self._btn(p,"Create an AI code-improvement request",self.code_upgrade_request)
+        self._btn(p,"Apply reviewed AI change-set (JSON)",self.apply_change_set)
+        self._btn(p,"Run Jarvis self-tests",self.run_project_tests)
+        self._btn(p,"Create encrypted backup (Windows DPAPI)",self.encrypted_backup)
+        self._btn(p,"Rollback a reviewed code change",self.rollback_change_set)
         self._btn(p,"Back up Jarvis settings and plugin data",self.backup_data)
         self._btn(p,"Full backup: user data + project source",self.backup_full_project)
         self._btn(p,"Restore settings / plugin backup",self.restore_data)
         self._btn(p,"Check and download latest Windows release",self.download_update)
-        tk.Label(p,text="نوٹ: Code Lab تبدیلی کی تجویز محفوظ کرتا ہے؛ خودکار source-code editing ابھی فعال نہیں۔",
+        tk.Label(p,text="AI ابھی تبدیلی کی تجویز بناتا ہے؛ JSON change-set آپ دیکھ کر منتخب کریں گے۔ تبدیلی کے بعد ٹیسٹ چلیں گے۔",
                  bg="#100b0e",fg="#e9dfcf",wraplength=760).pack(pady=14)
+
+    def _project_dir(self):
+        return Path(__file__).resolve().parent.parent
+
+    def run_project_tests(self):
+        if run_self_tests is None:
+            messagebox.showerror("Tests","Self-test module load نہیں ہوا۔",parent=self.win); return
+        try:
+            result=run_self_tests(self._project_dir())
+            details="Python compile: "+("PASS" if result["compile_ok"] else "FAIL")
+            details+="\\nUnit tests: "+("PASS" if result["tests"]["returncode"]==0 else
+                "NOT RUN" if not result["tests"]["ran"] else "FAIL")
+            details+="\\n\\n"+result["compile_output"]+"\\n"+result["tests"]["output"]
+            messagebox.showinfo("Jarvis self-test",details[:12000],parent=self.win)
+        except Exception as exc:
+            messagebox.showerror("Self-test failed",str(exc),parent=self.win)
+
+    def encrypted_backup(self):
+        if create_encrypted_backup is None:
+            messagebox.showerror("Encrypted backup","Backup module load نہیں ہوا۔",parent=self.win); return
+        if sys.platform!="win32":
+            messagebox.showwarning("Windows required","DPAPI encrypted backup صرف Windows پر دستیاب ہے۔",parent=self.win); return
+        dest=filedialog.asksaveasfilename(title="Save encrypted Jarvis backup",
+            defaultextension=".59kj",filetypes=[("59 KING encrypted backup","*.59kj")])
+        if not dest:return
+        if not messagebox.askyesno("Backup permission","Jarvis source اور settings کو Windows DPAPI سے encrypt کر کے محفوظ کرنا ہے؟",parent=self.win):return
+        try:
+            project=self._project_dir()
+            app_dir=Path(os.getenv("APPDATA",str(Path.home())))/"SheharyarJarvis"
+            path=create_encrypted_backup(project,app_dir,Path(dest))
+            messagebox.showinfo("Encrypted backup","Encrypted backup محفوظ ہو گیا:\\n"+str(path),parent=self.win)
+        except Exception as exc:
+            messagebox.showerror("Encrypted backup failed",str(exc),parent=self.win)
+
+    def apply_change_set(self):
+        if apply_reviewed_files is None:
+            messagebox.showerror("Code upgrade","Safe code module load نہیں ہوا۔",parent=self.win); return
+        path=filedialog.askopenfilename(title="Select reviewed Jarvis change-set JSON",
+            filetypes=[("JSON change-set","*.json")])
+        if not path:return
+        try:
+            payload=json.loads(Path(path).read_text(encoding="utf-8"))
+            replacements=payload.get("files",[])
+            if not isinstance(replacements,list) or not replacements:
+                raise ValueError("JSON میں files کی فہرست لازمی ہے۔")
+            names="\\n".join(str(x.get("path","")) for x in replacements)
+            if not messagebox.askyesno("Review code changes",
+                "یہ فائلیں تبدیل ہوں گی:\\n"+names+"\\n\\nصرف Jarvis/ فولڈر کی فائلیں قابلِ قبول ہیں۔ کیا آپ نے change-set دیکھ لیا ہے اور لاگو کرنے کی اجازت دیتے ہیں؟",
+                parent=self.win):return
+            result=apply_reviewed_files(self._project_dir(),replacements,approved=True)
+            backup_dir=result[0]
+            tests=run_self_tests(self._project_dir())
+            if not tests["passed"]:
+                if messagebox.askyesno("Tests failed","ٹیسٹ ناکام ہوئے۔ کیا ابھی پہلے والا کوڈ واپس لانا ہے؟",parent=self.win):
+                    restore_project_files(self._project_dir(),backup_dir,approved=True)
+                messagebox.showwarning("Code upgrade","تبدیلی لاگو ہوئی مگر ٹیسٹ پاس نہیں ہوئے۔ بیک اپ: "+str(backup_dir),parent=self.win)
+                return
+            messagebox.showinfo("Code upgrade","منظور شدہ تبدیلی لاگو ہوئی اور دستیاب ٹیسٹ پاس ہوئے۔\\nRollback backup: "+str(backup_dir),parent=self.win)
+        except Exception as exc:
+            messagebox.showerror("Code upgrade failed",str(exc),parent=self.win)
+
+    def rollback_change_set(self):
+        if restore_project_files is None:
+            messagebox.showerror("Rollback","Safe code module load نہیں ہوا۔",parent=self.win); return
+        folder=filedialog.askdirectory(title="Choose Jarvis-Code-Rollback snapshot")
+        if not folder:return
+        if not messagebox.askyesno("Rollback permission","منتخب snapshot سے Jarvis/ فائلیں واپس لانی ہیں؟ موجودہ تبدیلیاں replace ہوں گی۔",parent=self.win):return
+        try:
+            restored=restore_project_files(self._project_dir(),Path(folder),approved=True)
+            messagebox.showinfo("Rollback complete",f"بحال شدہ فائلیں: {len(restored)}",parent=self.win)
+        except Exception as exc:
+            messagebox.showerror("Rollback failed",str(exc),parent=self.win)
 
     def code_upgrade_request(self):
         req=simpledialog.askstring("Improve Jarvis","کون سا فیچر بہتر یا شامل کرنا ہے؟",parent=self.win)
@@ -286,11 +370,40 @@ class AdvancedControlCenter:
 
     def _screen_ui(self):
         p=self.screen_tab
-        tk.Label(p,text="اسکرین شاٹ محفوظ کریں؛ اسے دیکھنے کے بعد آپ فیصلہ کریں کہ کون سا بٹن دبانا ہے۔",
+        tk.Label(p,text="اسکرین کے الفاظ اور بٹن OCR سے شناخت کریں؛ کلک سے پہلے آپ کی اجازت لازمی ہے۔",
                  bg="#100b0e",fg="#f2bd55",wraplength=760).pack(pady=18)
         self._btn(p,"Capture screen (asks permission)",self.capture_screen)
-        tk.Label(p,text="خودکار بصری سمجھ / بٹن شناخت کے لیے vision-model API integration اگلا مرحلہ ہے؛ یہ بٹن ابھی screenshot محفوظ کرتا ہے۔",
+        self._btn(p,"Read visible screen text / button labels",self.analyze_screen)
+        self._btn(p,"Click a recognized button (asks permission)",self.click_screen_button)
+        tk.Label(p,text="یہ مقامی OCR ہے، مکمل AI بصری فہم نہیں۔ Tesseract OCR انسٹال ہونا ضروری ہے؛ غلط یا مبہم شناخت پر کلک روک دیا جائے گا۔",
                  bg="#100b0e",fg="#e9dfcf",wraplength=760).pack(pady=14)
+
+    def analyze_screen(self):
+        if inspect_screen_text is None:
+            messagebox.showerror("Screen OCR","Screen OCR module load نہیں ہوا۔",parent=self.win); return
+        if not messagebox.askyesno("Screen permission","کیا جاروِس موجودہ اسکرین کا متن پڑھ سکتا ہے؟",parent=self.win):return
+        try:
+            items=inspect_screen_text()
+            self.last_screen_items=items
+            lines=[f'{x["text"]}  (اعتماد: {x["confidence"]:.0f}%, x={x["left"]}, y={x["top"]})' for x in items]
+            text="\\n".join(lines) if lines else "اسکرین پر قابلِ شناخت متن نہیں ملا۔"
+            win=tk.Toplevel(self.win);win.title("Recognized screen text");win.geometry("650x500")
+            box=tk.Text(win,wrap="word",bg="#09080b",fg="#f4e8d0")
+            box.pack(fill="both",expand=True,padx=10,pady=10);box.insert("1.0",text);box.configure(state="disabled")
+        except Exception as exc:
+            messagebox.showerror("Screen OCR",str(exc),parent=self.win)
+
+    def click_screen_button(self):
+        if click_recognized_text is None:
+            messagebox.showerror("Screen click","Screen OCR module load نہیں ہوا۔",parent=self.win); return
+        label=simpledialog.askstring("Button label","اسکرین پر نظر آنے والے بٹن کا عین متن لکھیں:",parent=self.win)
+        if not label:return
+        if not messagebox.askyesno("Confirm screen click","کیا جاروِس اسکرین پر صرف یہ عین متن والا بٹن تلاش کر کے کلک کرے؟\\n\\n"+label,parent=self.win):return
+        try:
+            result=click_recognized_text(label)
+            messagebox.showinfo("Click complete",f'کلک کیا: {result["text"]}\\nمقام: {result["x"]}, {result["y"]}',parent=self.win)
+        except Exception as exc:
+            messagebox.showwarning("Click stopped",str(exc),parent=self.win)
 
     def capture_screen(self):
         if not messagebox.askyesno("Screen permission","کیا جاروِس اسکرین شاٹ لے کر Pictures میں محفوظ کرے؟",parent=self.win):return

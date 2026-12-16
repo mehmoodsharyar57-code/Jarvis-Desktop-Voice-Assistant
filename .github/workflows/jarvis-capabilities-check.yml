@@ -1,0 +1,26 @@
+name: Jarvis Capability Checks
+
+on:
+  pull_request:
+    paths:
+      - "Jarvis/**"
+      - "tests/**"
+      - "requirements.txt"
+      - ".github/workflows/jarvis-capabilities-check.yml"
+  push:
+    branches:
+      - main
+      - "feature/jarvis-ai-capabilities-foundation"
+
+jobs:
+  python-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Jarvis Python files
+        run: python -m compileall -q Jarvis
+      - name: Run safety capability tests
+        run: python -m unittest discover -s tests -v

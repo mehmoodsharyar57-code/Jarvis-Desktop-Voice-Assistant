@@ -1,5 +1,8 @@
 import os
 import sys
+import base64
+import ctypes
+import ctypes.wintypes
 import shutil
 import threading
 import subprocess
@@ -53,11 +56,23 @@ class JarvisApp(tk.Tk):
         self.config_path = Path(os.getenv("APPDATA", str(Path.home()))) / "SheharyarJarvis" / "settings.json"
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
         self.settings = {"provider":"OpenAI / ChatGPT","api_key":"","model":"gpt-4o-mini","base_url":"https://api.openai.com/v1","enabled":True}
+        self._settings_load_error = None
         try:
             if self.config_path.exists():
-                self.settings.update(json.loads(self.config_path.read_text(encoding="utf-8")))
-        except Exception:
-            pass
+                stored = json.loads(self.config_path.read_text(encoding="utf-8"))
+                self.settings.update(stored)
+                saved_key = str(stored.get("api_key", "") or "")
+                if saved_key.startswith("dpapi:v1:"):
+                    try:
+                        self.settings["api_key"] = self._unprotect_api_key(saved_key)
+                    except Exception as exc:
+                        self.settings["api_key"] = ""
+                        self._settings_load_error = "محفوظ API Key اس Windows user سے decrypt نہیں ہو سکی: " + str(exc)
+                elif saved_key:
+                    self.settings["api_key"] = saved_key
+                    self._write_settings(self.settings)
+        except Exception as exc:
+            self._settings_load_error = "Settings فائل نہیں پڑھی جا سکی: " + str(exc)
         self.chat_history = []
         try:
             import pyautogui
@@ -69,6 +84,73 @@ class JarvisApp(tk.Tk):
         self._build()
         self.say("السلام علیکم! جاروِس تیار ہے۔ آپ اردو یا انگریزی میں حکم دے سکتے ہیں۔")
         self.after(1500, self.refresh_health)
+
+    def _protect_api_key(self, value):
+        """Encrypt an API key with Windows DPAPI, bound to the current Windows user."""
+        if not value:
+            return ""
+        if os.name != "nt":
+            raise RuntimeError("API Key encryption کے لیے Windows DPAPI درکار ہے۔")
+        class DATA_BLOB(ctypes.Structure):
+            _fields_ = [("cbData", ctypes.wintypes.DWORD),
+                        ("pbData", ctypes.POINTER(ctypes.c_byte))]
+        crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        raw = value.encode("utf-8")
+        source_buffer = (ctypes.c_byte * len(raw)).from_buffer_copy(raw)
+        source = DATA_BLOB(len(raw), ctypes.cast(source_buffer, ctypes.POINTER(ctypes.c_byte)))
+        target = DATA_BLOB()
+        crypt32.CryptProtectData.argtypes = [ctypes.POINTER(DATA_BLOB), ctypes.c_wchar_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.wintypes.DWORD,
+            ctypes.POINTER(DATA_BLOB)]
+        crypt32.CryptProtectData.restype = ctypes.wintypes.BOOL
+        if not crypt32.CryptProtectData(ctypes.byref(source), "59 KING Jarvis API Key",
+                                        None, None, None, 0, ctypes.byref(target)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            encrypted = ctypes.string_at(target.pbData, target.cbData)
+            return "dpapi:v1:" + base64.urlsafe_b64encode(encrypted).decode("ascii")
+        finally:
+            kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+            kernel32.LocalFree.restype = ctypes.c_void_p
+            kernel32.LocalFree(target.pbData)
+
+    def _unprotect_api_key(self, stored):
+        """Decrypt a DPAPI-protected API key for the same Windows user."""
+        if os.name != "nt":
+            raise RuntimeError("یہ encrypted API Key صرف Windows پر کھل سکتی ہے۔")
+        if not stored.startswith("dpapi:v1:"):
+            return stored
+        class DATA_BLOB(ctypes.Structure):
+            _fields_ = [("cbData", ctypes.wintypes.DWORD),
+                        ("pbData", ctypes.POINTER(ctypes.c_byte))]
+        crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        encrypted = base64.urlsafe_b64decode(stored.split(":", 2)[2].encode("ascii"))
+        source_buffer = (ctypes.c_byte * len(encrypted)).from_buffer_copy(encrypted)
+        source = DATA_BLOB(len(encrypted), ctypes.cast(source_buffer, ctypes.POINTER(ctypes.c_byte)))
+        target = DATA_BLOB()
+        crypt32.CryptUnprotectData.argtypes = [ctypes.POINTER(DATA_BLOB),
+            ctypes.POINTER(ctypes.c_wchar_p), ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.wintypes.DWORD, ctypes.POINTER(DATA_BLOB)]
+        crypt32.CryptUnprotectData.restype = ctypes.wintypes.BOOL
+        if not crypt32.CryptUnprotectData(ctypes.byref(source), None, None, None,
+                                          None, 0, ctypes.byref(target)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            return ctypes.string_at(target.pbData, target.cbData).decode("utf-8")
+        finally:
+            kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+            kernel32.LocalFree.restype = ctypes.c_void_p
+            kernel32.LocalFree(target.pbData)
+
+    def _write_settings(self, settings=None):
+        """Persist settings while never writing the API key in plaintext."""
+        data = dict(self.settings if settings is None else settings)
+        data["api_key"] = self._protect_api_key(str(data.get("api_key", "") or ""))
+        temporary = self.config_path.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(str(temporary), str(self.config_path))
 
     def _build(self):
         # 59 KING futuristic dashboard inspired by the supplied reference.
@@ -568,7 +650,7 @@ class JarvisApp(tk.Tk):
                 return
             items.append({"name":n,"target":t})
             self.settings["custom_plugins"]=items
-            self.config_path.write_text(json.dumps(self.settings,ensure_ascii=False,indent=2),encoding="utf-8")
+            self._write_settings(self.settings)
             messagebox.showinfo("Saved","Connection saved."); win.destroy()
         ttk.Button(win,text="Save connection",command=save).pack(pady=6)
         ttk.Button(win,text="Request a new feature / save for later",command=self.save_feature_request).pack(pady=4)
@@ -627,7 +709,7 @@ class JarvisApp(tk.Tk):
         ttk.Combobox(win,textvariable=theme,values=["Iron Man Armor","Royal Blue","Dark","Light"],state="readonly").pack(fill="x",padx=24,pady=8)
         def save():
             self.settings["theme"]=theme.get()
-            self.config_path.write_text(json.dumps(self.settings,ensure_ascii=False,indent=2),encoding="utf-8")
+            self._write_settings(self.settings)
             messagebox.showinfo("Saved","Theme preference محفوظ ہو گئی ہے۔ نئی رنگت اگلی بار ایپ کھولنے پر مکمل لاگو ہوگی۔")
             win.destroy()
         ttk.Button(win,text="Save theme",command=save).pack(pady=12)
@@ -852,7 +934,7 @@ class JarvisApp(tk.Tk):
             elif provider.get() in provider_defaults:
                 updated["base_url"]=provider_defaults[provider.get()][1]
             try:
-                self.config_path.write_text(json.dumps(updated,ensure_ascii=False,indent=2),encoding="utf-8")
+                self._write_settings(updated)
             except Exception as e:
                 messagebox.showerror("Settings",str(e),parent=win)
                 return

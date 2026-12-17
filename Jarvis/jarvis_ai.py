@@ -659,12 +659,16 @@ class JarvisApp(tk.Tk):
         PluginHubWindow(self)
 
     def launch_system_tool(self,tool):
+        labels={"calc":"کیلکولیٹر","notepad":"نوٹ پیڈ","taskmgr":"ٹاسک مینیجر"}
+        self.say(labels.get(tool,tool)+" کھول رہا ہوں۔")
         try:
             if sys.platform=="win32": subprocess.Popen([tool])
             elif tool=="calc": subprocess.Popen(["gnome-calculator"])
             else: subprocess.Popen(["gedit"])
-            self.say(tool+" کھول دیا۔")
-        except Exception as exc: messagebox.showerror("System tool",str(exc))
+            self.say(labels.get(tool,tool)+" کھل گیا ہے۔")
+        except Exception as exc:
+            self.say(labels.get(tool,tool)+" نہیں کھل سکا۔")
+            messagebox.showerror("System tool",str(exc))
 
     def open_installed_app(self):
         roots=[Path(os.getenv("ProgramData","C:/ProgramData"))/"Microsoft/Windows/Start Menu/Programs",Path(os.getenv("APPDATA",""))/"Microsoft/Windows/Start Menu/Programs"]
@@ -875,28 +879,31 @@ class JarvisApp(tk.Tk):
             target=Path.home()/"Downloads"
             target.mkdir(parents=True,exist_ok=True)
             try:
+                self.say("میں آپ کے لیے Downloads فولڈر کھول رہا ہوں۔")
                 if sys.platform=="win32": os.startfile(str(target))
                 elif sys.platform=="darwin": subprocess.Popen(["open",str(target)])
                 else: subprocess.Popen(["xdg-open",str(target)])
-                self.say("Downloads فولڈر کھول دیا۔")
+                self.say("Downloads فولڈر کھل گیا ہے۔")
             except Exception as exc: self.say("فولڈر نہیں کھل سکا: "+str(exc))
             return
         if any(x in q for x in ["open desktop","desktop folder","ڈیسک ٹاپ کھولو"]):
             target=Path.home()/"Desktop"
             try:
+                self.say("میں آپ کے لیے Desktop فولڈر کھول رہا ہوں۔")
                 if sys.platform=="win32": os.startfile(str(target))
                 elif sys.platform=="darwin": subprocess.Popen(["open",str(target)])
                 else: subprocess.Popen(["xdg-open",str(target)])
-                self.say("Desktop فولڈر کھول دیا۔")
+                self.say("Desktop فولڈر کھل گیا ہے۔")
             except Exception as exc: self.say("فولڈر نہیں کھل سکا: "+str(exc))
             return
         if any(x in q for x in ["open documents","documents folder","دستاویزات کھولو"]):
             target=Path.home()/"Documents"
             try:
+                self.say("میں آپ کے لیے Documents فولڈر کھول رہا ہوں۔")
                 if sys.platform=="win32": os.startfile(str(target))
                 elif sys.platform=="darwin": subprocess.Popen(["open",str(target)])
                 else: subprocess.Popen(["xdg-open",str(target)])
-                self.say("Documents فولڈر کھول دیا۔")
+                self.say("Documents فولڈر کھل گیا ہے۔")
             except Exception as exc: self.say("فولڈر نہیں کھل سکا: "+str(exc))
             return
         if any(x in q for x in ["advanced control center","control center کھولو","ایڈوانس کنٹرول سینٹر"]):

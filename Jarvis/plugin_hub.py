@@ -198,6 +198,8 @@ class PluginHubWindow:
             if item.get("kind") != "REST API":
                 messagebox.showinfo("API test", "منتخب کنکشن REST API نہیں ہے۔", parent=self.win)
                 return
+            if self.key.get():
+                self.api_secrets[item["name"]] = self.key.get()
             self._test_worker(item)
 
     def _test_worker(self, item):

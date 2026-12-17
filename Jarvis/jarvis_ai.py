@@ -57,7 +57,7 @@ class JarvisApp(tk.Tk):
         self.speech_thread.start()
         self.config_path = Path(os.getenv("APPDATA", str(Path.home()))) / "SheharyarJarvis" / "settings.json"
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
-        self.settings = {"provider":"OpenAI / ChatGPT","api_key":"","model":"gpt-4o-mini","base_url":"https://api.openai.com/v1","enabled":True}
+        self.settings = {"provider":"OpenAI / ChatGPT","api_key":"","model":"gpt-4.1","base_url":"https://api.openai.com/v1","enabled":True}
         try:
             if self.config_path.exists():
                 self.settings.update(json.loads(self.config_path.read_text(encoding="utf-8")))
@@ -196,15 +196,28 @@ class JarvisApp(tk.Tk):
                      padx=12,pady=8).pack(fill="x")
             return box
         ai=card("🔗  AI CONNECTION")
-        provider=tk.StringVar(value=self.settings.get("provider","OpenAI / ChatGPT"))
-        tk.Label(ai,text="Provider",bg=panel,fg=gold).pack(anchor="w",padx=12,pady=(9,2))
-        ttk.Combobox(ai,textvariable=provider,values=["OpenAI / ChatGPT","Google Gemini","DeepSeek AI","Claude AI","Cloud AI / Custom","Custom OpenAI-compatible"],
-                     state="readonly").pack(fill="x",padx=12)
-        tk.Label(ai,text="API KEY",bg=panel,fg=gold).pack(anchor="w",padx=12,pady=(8,2))
-        self.api_preview=tk.StringVar(value="••••••••••••••••" if self.settings.get("api_key") else "Not configured — open Settings")
-        tk.Label(ai,textvariable=self.api_preview,bg="#09080a",fg="#c9c2b7",anchor="w",
-                 padx=8,pady=7).pack(fill="x",padx=12)
-        ttk.Button(ai,text="Test / Configure Connection",command=self.open_settings).pack(fill="x",padx=12,pady=10)
+        self.dashboard_provider=tk.StringVar(value=self.settings.get("provider","OpenAI / ChatGPT"))
+        self.dashboard_model=tk.StringVar(value=self.settings.get("model","gpt-4.1"))
+        self.dashboard_key=tk.StringVar(value=self.settings.get("api_key",""))
+        self.dashboard_base=tk.StringVar(value=self.settings.get("base_url","https://api.openai.com/v1"))
+        tk.Label(ai,text="Provider",bg=panel,fg=gold).pack(anchor="w",padx=12,pady=(8,2))
+        provider_box=ttk.Combobox(ai,textvariable=self.dashboard_provider,
+            values=["OpenAI / ChatGPT","Google Gemini","DeepSeek AI","Claude AI","Cloud AI / Custom","Custom OpenAI-compatible"],state="readonly")
+        provider_box.pack(fill="x",padx=12)
+        tk.Label(ai,text="API Key",bg=panel,fg=gold).pack(anchor="w",padx=12,pady=(6,2))
+        key_entry=ttk.Entry(ai,textvariable=self.dashboard_key,show="*")
+        self.add_paste_support(key_entry); key_entry.pack(fill="x",padx=12)
+        tk.Label(ai,text="Model",bg=panel,fg=gold).pack(anchor="w",padx=12,pady=(6,2))
+        ttk.Entry(ai,textvariable=self.dashboard_model).pack(fill="x",padx=12)
+        tk.Label(ai,text="Base URL",bg=panel,fg=gold).pack(anchor="w",padx=12,pady=(6,2))
+        base_entry=ttk.Entry(ai,textvariable=self.dashboard_base)
+        self.add_paste_support(base_entry); base_entry.pack(fill="x",padx=12)
+        api_actions=tk.Frame(ai,bg=panel); api_actions.pack(fill="x",padx=10,pady=8)
+        ttk.Button(api_actions,text="✓ Test Connection",command=self.test_dashboard_connection).pack(side="left",expand=True,fill="x",padx=2)
+        ttk.Button(api_actions,text="Save Settings",command=self.save_dashboard_connection).pack(side="left",expand=True,fill="x",padx=2)
+        self.api_preview=tk.StringVar(value="● API configured" if self.settings.get("api_key") else "API key not configured")
+        tk.Label(ai,textvariable=self.api_preview,bg=panel,fg="#39e879" if self.settings.get("api_key") else muted,
+                 anchor="w",padx=12,pady=3).pack(fill="x")
         voice=card("🎙  VOICE ASSISTANT")
         tk.Label(voice,text="Voice Output: Windows system voice",bg=panel,fg="#e9dfcf").pack(anchor="w",padx=12,pady=(10,4))
         ttk.Button(voice,text="▶  Test Jarvis Voice",command=lambda:self.say("السلام علیکم! جاروِس کی آواز کا ٹیسٹ ہے۔")).pack(fill="x",padx=12,pady=5)
@@ -225,6 +238,32 @@ class JarvisApp(tk.Tk):
                  font=("Segoe UI",9,"bold"),padx=14,pady=8).pack(side="left",fill="x",expand=True)
         tk.Label(status,text="CPU / RAM MONITOR  •  v1.0",bg="#090608",fg=muted,
                  font=("Segoe UI",9)).pack(side="right",padx=14)
+
+    def save_dashboard_connection(self):
+        updated=dict(self.settings)
+        updated.update({"provider":self.dashboard_provider.get().strip(),
+            "model":self.dashboard_model.get().strip(),"api_key":self.dashboard_key.get().strip(),
+            "base_url":self.dashboard_base.get().strip().rstrip("/"),"enabled":True})
+        if not updated["api_key"]:
+            messagebox.showwarning("API Key","اپنی API Key درج یا پیسٹ کریں۔"); return
+        if not updated["model"]:
+            messagebox.showwarning("Model","Model name خالی نہیں ہو سکتا۔"); return
+        if not updated["base_url"].startswith(("https://","http://")):
+            messagebox.showerror("Base URL","درست https:// یا http:// Base URL درج کریں۔"); return
+        try:
+            self.config_path.write_text(json.dumps(updated,ensure_ascii=False,indent=2),encoding="utf-8")
+            self.settings=updated
+            self.chat_history=[]
+            self.api_preview.set("● API settings saved — test connection")
+            self.log_line("AI connection settings محفوظ ہو گئیں۔")
+        except Exception as exc:
+            messagebox.showerror("Save Settings",str(exc))
+
+    def test_dashboard_connection(self):
+        self.save_dashboard_connection()
+        if not self.settings.get("api_key"): return
+        self.test_ai_connection(self.settings["provider"],self.settings["model"],
+            self.settings["api_key"],self.settings["base_url"],self)
 
     def open_advanced_features(self):
         if self.advanced_features is None:
@@ -971,7 +1010,7 @@ class JarvisApp(tk.Tk):
             state="readonly")
         provider_box.pack(fill="x",padx=22)
         provider_defaults={
-            "OpenAI / ChatGPT":("gpt-4o-mini","https://api.openai.com/v1"),
+            "OpenAI / ChatGPT":("gpt-4.1","https://api.openai.com/v1"),
             "Google Gemini":("gemini-2.0-flash","https://generativelanguage.googleapis.com"),
             "DeepSeek AI":("deepseek-chat","https://api.deepseek.com"),
             "Claude AI":("claude-3-5-haiku-latest","https://api.anthropic.com")}

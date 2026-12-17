@@ -161,8 +161,9 @@ class JarvisApp(tk.Tk):
         for x in range(0,621,5):
             import math
             wave.append((x,cy+int(17*math.sin(x/13)*math.exp(-abs(x-310)/170))))
+        self.wave_items=[]
         for p1,p2 in zip(wave,wave[1:]):
-            reactor.create_line(p1[0],p1[1],p2[0],p2[1],fill="#ff333b",width=2)
+            self.wave_items.append(reactor.create_line(p1[0],p1[1],p2[0],p2[1],fill="#ff333b",width=2))
         self.reactor_canvas=reactor
         self.reactor_pulse=reactor.create_oval(cx-153,cy-153,cx+153,cy+153,outline="#ff333b",width=2)
         self.reactor_core=reactor.create_oval(cx-23,cy-23,cx+23,cy+23,outline="#ffffff",width=3)
@@ -521,6 +522,13 @@ class JarvisApp(tk.Tk):
             self.reactor_canvas.coords(self.reactor_pulse,cx-radius,cy-radius,cx+radius,cy+radius)
             glow="#54dfff" if "listening" in self.status.get().lower() else "#ff333b"
             self.reactor_canvas.itemconfigure(self.reactor_pulse,outline=glow,width=2+(p%3))
+            for idx,item in enumerate(getattr(self,"wave_items",[])):
+                x1=idx*5; x2=(idx+1)*5
+                amp=4+18*abs(math.sin(math.radians(p*5+idx*11)))
+                y1=160+int(amp*math.sin(math.radians(p*4+idx*18)))
+                y2=160+int(amp*math.sin(math.radians(p*4+(idx+1)*18)))
+                self.reactor_canvas.coords(item,x1,y1,x2,y2)
+                self.reactor_canvas.itemconfigure(item,fill=glow)
             core=20+int(3*math.sin(math.radians(p*4)))
             self.reactor_canvas.coords(self.reactor_core,cx-core,cy-core,cx+core,cy+core)
             self.after(80,self._animate_reactor)

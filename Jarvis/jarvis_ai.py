@@ -254,11 +254,11 @@ class JarvisApp(tk.Tk):
             "model":self.dashboard_model.get().strip(),"api_key":self.dashboard_key.get().strip(),
             "base_url":self.dashboard_base.get().strip().rstrip("/"),"enabled":True})
         if not updated["api_key"]:
-            messagebox.showwarning("API Key","اپنی API Key درج یا پیسٹ کریں۔"); return
+            messagebox.showwarning("API Key","اپنی API Key درج یا پیسٹ کریں۔"); return False
         if not updated["model"]:
-            messagebox.showwarning("Model","Model name خالی نہیں ہو سکتا۔"); return
-        if not updated["base_url"].startswith(("https://","http://")):
-            messagebox.showerror("Base URL","درست https:// یا http:// Base URL درج کریں۔"); return
+            messagebox.showwarning("Model","Model name خالی نہیں ہو سکتا۔"); return False
+        if updated["provider"] not in ("Google Gemini","Claude AI") and not updated["base_url"].startswith(("https://","http://")):
+            messagebox.showerror("Base URL","درست https:// یا http:// Base URL درج کریں۔"); return False
         try:
             self.config_path.write_text(json.dumps(updated,ensure_ascii=False,indent=2),encoding="utf-8")
             self.settings=updated
@@ -270,14 +270,20 @@ class JarvisApp(tk.Tk):
             self.config_path.write_text(json.dumps(updated,ensure_ascii=False,indent=2),encoding="utf-8")
             self.settings=updated
             self.log_line("AI connection settings محفوظ ہو گئیں۔")
+            return True
         except Exception as exc:
             messagebox.showerror("Save Settings",str(exc))
+            return False
 
     def test_dashboard_connection(self):
-        self.save_dashboard_connection()
-        if not self.settings.get("api_key"): return
-        self.test_ai_connection(self.settings["provider"],self.settings["model"],
-            self.settings["api_key"],self.settings["base_url"],self)
+        if not self.save_dashboard_connection():
+            return
+        provider,profile=self._active_ai_settings()
+        if provider=="Auto (best available)" or not profile.get("api_key"):
+            messagebox.showwarning("API Test","پہلے ChatGPT یا Gemini منتخب کرکے اس کی API Key محفوظ کریں۔")
+            return
+        self.test_ai_connection(provider,profile.get("model",self.settings.get("model","")),
+            profile.get("api_key",""),profile.get("base_url",self.settings.get("base_url","")),self)
 
     def open_advanced_features(self):
         if self.advanced_features is None:
@@ -962,6 +968,8 @@ class JarvisApp(tk.Tk):
                         req=urllib.request.Request(base+"/chat/completions",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json","Authorization":"Bearer "+key})
                         with urllib.request.urlopen(req,timeout=60) as resp: data=json.loads(resp.read().decode())
                         answer=data["choices"][0]["message"]["content"]
+                if isinstance(answer,list):
+                    answer="".join(part.get("text","") for part in answer if isinstance(part,dict))
                     folder=Path.home()/"Documents"/"Jarvis-Code-Proposals"; folder.mkdir(parents=True,exist_ok=True)
                     path=folder/("Proposal_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".txt")
                     path.write_text(answer,encoding="utf-8")
@@ -1187,7 +1195,7 @@ class JarvisApp(tk.Tk):
                     root=(base or "https://api.openai.com/v1").rstrip("/")
                     if not root.startswith(("https://","http://")):
                         raise ValueError("Base URL کو http:// یا https:// سے شروع ہونا چاہیے۔")
-                    payload={"model":model,"messages":[{"role":"user","content":"Reply with OK"}],"max_tokens":8}
+                    payload={"model":model,"messages":[{"role":"user","content":"Reply with OK"}]}
                     req=urllib.request.Request(root+"/chat/completions",data=json.dumps(payload).encode(),
                         headers={"Content-Type":"application/json","Authorization":"Bearer "+key},method="POST")
                     with urllib.request.urlopen(req,timeout=25) as response:
@@ -1197,8 +1205,16 @@ class JarvisApp(tk.Tk):
                 self.after(0,lambda:messagebox.showinfo("Connection test","کنکشن کامیاب ہے۔ API جواب موصول ہو گیا۔",parent=parent))
             except Exception as exc:
                 safe=str(exc)
+                if isinstance(exc,urllib.error.HTTPError):
+                    try:
+                        detail=exc.read().decode("utf-8",errors="replace")[:1200]
+                        safe=f"HTTP {exc.code}: {detail}"
+                    except Exception:
+                        safe=f"HTTP {exc.code}: {safe}"
+                elif isinstance(exc,urllib.error.URLError):
+                    safe="Network/DNS/SSL مسئلہ: "+str(getattr(exc,"reason",exc))
                 self.after(0,lambda:messagebox.showerror("Connection test failed",
-                    "کنکشن کامیاب نہیں ہوا۔ API Key، Model، Base URL اور انٹرنیٹ چیک کریں۔\\n\\n"+safe,parent=parent))
+                    "API کنکشن ناکام ہوا۔ نیچے اصل وجہ دی گئی ہے:\\n\\n"+safe+"\\n\\nAPI Key، Model، Provider اور انٹرنیٹ چیک کریں۔",parent=parent))
             finally:
                 self.after(0,lambda:self.status.set("Ready"))
         threading.Thread(target=worker,daemon=True).start()

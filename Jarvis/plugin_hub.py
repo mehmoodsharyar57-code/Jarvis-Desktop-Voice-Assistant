@@ -209,10 +209,12 @@ class PluginHubWindow:
                 result = f"HTTP {status}\n\n{payload[:1200]}"
                 self.win.after(0, lambda: messagebox.showinfo("API connection test", result, parent=self.win))
             except urllib.error.HTTPError as exc:
+                code = exc.code
                 detail = exc.read(1000).decode("utf-8", errors="replace")
-                self.win.after(0, lambda: messagebox.showerror("API test failed", f"HTTP {exc.code}\n{detail}", parent=self.win))
+                self.win.after(0, lambda c=code, d=detail: messagebox.showerror("API test failed", f"HTTP {c}\n{d}", parent=self.win))
             except Exception as exc:
-                self.win.after(0, lambda: messagebox.showerror("API test failed", str(exc), parent=self.win))
+                error_text = str(exc)
+                self.win.after(0, lambda e=error_text: messagebox.showerror("API test failed", e, parent=self.win))
         threading.Thread(target=work, daemon=True).start()
 
     def remove(self):

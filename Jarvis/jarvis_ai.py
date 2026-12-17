@@ -64,6 +64,8 @@ class JarvisApp(tk.Tk):
         except Exception:
             pass
         self.chat_history = []
+        self.continuous_voice = False
+        self._reactor_phase = 0
         try:
             import pyautogui
             self.gui = pyautogui
@@ -159,8 +161,13 @@ class JarvisApp(tk.Tk):
         for x in range(0,621,5):
             import math
             wave.append((x,cy+int(17*math.sin(x/13)*math.exp(-abs(x-310)/170))))
+        self.wave_items=[]
         for p1,p2 in zip(wave,wave[1:]):
-            reactor.create_line(p1[0],p1[1],p2[0],p2[1],fill="#ff333b",width=2)
+            self.wave_items.append(reactor.create_line(p1[0],p1[1],p2[0],p2[1],fill="#ff333b",width=2))
+        self.reactor_canvas=reactor
+        self.reactor_pulse=reactor.create_oval(cx-153,cy-153,cx+153,cy+153,outline="#ff333b",width=2)
+        self.reactor_core=reactor.create_oval(cx-23,cy-23,cx+23,cy+23,outline="#ffffff",width=3)
+        self.after(80,self._animate_reactor)
         # Activity log remains available for all existing assistant features.
         logbox=tk.Frame(center,bg="#0b080a"); logbox.pack(fill="both",expand=True,padx=18,pady=(0,8))
         tk.Label(logbox,text="JARVIS COMMAND CENTER  •  ACTIVITY",bg="#0b080a",fg=gold,
@@ -202,7 +209,7 @@ class JarvisApp(tk.Tk):
         self.dashboard_base=tk.StringVar(value=self.settings.get("base_url","https://api.openai.com/v1"))
         tk.Label(ai,text="Provider",bg=panel,fg=gold).pack(anchor="w",padx=12,pady=(8,2))
         provider_box=ttk.Combobox(ai,textvariable=self.dashboard_provider,
-            values=["OpenAI / ChatGPT","Google Gemini","DeepSeek AI","Claude AI","Cloud AI / Custom","Custom OpenAI-compatible"],state="readonly")
+            values=["Auto (best available)","OpenAI / ChatGPT","Google Gemini","DeepSeek AI","Claude AI","Cloud AI / Custom","Custom OpenAI-compatible"],state="readonly")
         provider_box.pack(fill="x",padx=12)
         tk.Label(ai,text="API Key",bg=panel,fg=gold).pack(anchor="w",padx=12,pady=(6,2))
         key_entry=ttk.Entry(ai,textvariable=self.dashboard_key,show="*")
@@ -221,7 +228,9 @@ class JarvisApp(tk.Tk):
         voice=card("🎙  VOICE ASSISTANT")
         tk.Label(voice,text="Voice Output: Windows system voice",bg=panel,fg="#e9dfcf").pack(anchor="w",padx=12,pady=(10,4))
         ttk.Button(voice,text="▶  Test Jarvis Voice",command=lambda:self.say("السلام علیکم! جاروِس کی آواز کا ٹیسٹ ہے۔")).pack(fill="x",padx=12,pady=5)
-        ttk.Button(voice,text="🎤  Start Listening",command=self.listen_voice).pack(fill="x",padx=12,pady=(3,10))
+        ttk.Button(voice,text="🎤  Start Listening",command=self.listen_voice).pack(fill="x",padx=12,pady=3)
+        ttk.Button(voice,text="☎  Live Conversation ON/OFF",command=self.toggle_continuous_voice).pack(fill="x",padx=12,pady=3)
+        ttk.Button(voice,text="🗣  Voice Selection",command=self.open_voice_settings).pack(fill="x",padx=12,pady=(3,10))
         plugins=card("🧩  PLUGINS & QUICK LINKS")
         for label,url in [("▶ YouTube","https://www.youtube.com"),("♪ TikTok","https://www.tiktok.com"),
                           ("♫ Spotify","https://open.spotify.com"),("☏ WhatsApp","https://web.whatsapp.com"),
@@ -245,25 +254,36 @@ class JarvisApp(tk.Tk):
             "model":self.dashboard_model.get().strip(),"api_key":self.dashboard_key.get().strip(),
             "base_url":self.dashboard_base.get().strip().rstrip("/"),"enabled":True})
         if not updated["api_key"]:
-            messagebox.showwarning("API Key","اپنی API Key درج یا پیسٹ کریں۔"); return
+            messagebox.showwarning("API Key","اپنی API Key درج یا پیسٹ کریں۔"); return False
         if not updated["model"]:
-            messagebox.showwarning("Model","Model name خالی نہیں ہو سکتا۔"); return
-        if not updated["base_url"].startswith(("https://","http://")):
-            messagebox.showerror("Base URL","درست https:// یا http:// Base URL درج کریں۔"); return
+            messagebox.showwarning("Model","Model name خالی نہیں ہو سکتا۔"); return False
+        if updated["provider"] not in ("Google Gemini","Claude AI") and not updated["base_url"].startswith(("https://","http://")):
+            messagebox.showerror("Base URL","درست https:// یا http:// Base URL درج کریں۔"); return False
         try:
             self.config_path.write_text(json.dumps(updated,ensure_ascii=False,indent=2),encoding="utf-8")
             self.settings=updated
             self.chat_history=[]
             self.api_preview.set("● API settings saved — test connection")
+            profiles=dict(updated.get("ai_profiles",{}))
+            profiles[updated["provider"]]={"model":updated["model"],"api_key":updated["api_key"],"base_url":updated["base_url"],"enabled":True}
+            updated["ai_profiles"]=profiles
+            self.config_path.write_text(json.dumps(updated,ensure_ascii=False,indent=2),encoding="utf-8")
+            self.settings=updated
             self.log_line("AI connection settings محفوظ ہو گئیں۔")
+            return True
         except Exception as exc:
             messagebox.showerror("Save Settings",str(exc))
+            return False
 
     def test_dashboard_connection(self):
-        self.save_dashboard_connection()
-        if not self.settings.get("api_key"): return
-        self.test_ai_connection(self.settings["provider"],self.settings["model"],
-            self.settings["api_key"],self.settings["base_url"],self)
+        if not self.save_dashboard_connection():
+            return
+        provider,profile=self._active_ai_settings()
+        if provider=="Auto (best available)" or not profile.get("api_key"):
+            messagebox.showwarning("API Test","پہلے ChatGPT یا Gemini منتخب کرکے اس کی API Key محفوظ کریں۔")
+            return
+        self.test_ai_connection(provider,profile.get("model",self.settings.get("model","")),
+            profile.get("api_key",""),profile.get("base_url",self.settings.get("base_url","")),self)
 
     def open_advanced_features(self):
         if self.advanced_features is None:
@@ -485,6 +505,79 @@ class JarvisApp(tk.Tk):
         widget.bind("<Button-3>", show_menu)
         return widget
 
+    def _active_ai_settings(self):
+        selected=self.settings.get("provider","OpenAI / ChatGPT")
+        profiles=self.settings.get("ai_profiles",{}) or {}
+        if selected=="Auto (best available)":
+            for name in ["OpenAI / ChatGPT","Google Gemini","Claude AI","DeepSeek AI","Cloud AI / Custom","Custom OpenAI-compatible"]:
+                profile=profiles.get(name,{})
+                if profile.get("enabled",True) and profile.get("api_key"):
+                    return name,profile
+            return selected,{}
+        profile=profiles.get(selected,{})
+        if profile.get("api_key"): return selected,profile
+        return selected,{"model":self.settings.get("model"),"api_key":self.settings.get("api_key"),"base_url":self.settings.get("base_url"),"enabled":self.settings.get("enabled",True)}
+
+    def _animate_reactor(self):
+        try:
+            import math
+            self._reactor_phase=(self._reactor_phase+1)%360
+            p=self._reactor_phase
+            cx=max(200,self.reactor_canvas.winfo_width()//2); cy=160
+            radius=151+int(5*math.sin(math.radians(p*3)))
+            self.reactor_canvas.coords(self.reactor_pulse,cx-radius,cy-radius,cx+radius,cy+radius)
+            glow="#54dfff" if "listening" in self.status.get().lower() else "#ff333b"
+            self.reactor_canvas.itemconfigure(self.reactor_pulse,outline=glow,width=2+(p%3))
+            for idx,item in enumerate(getattr(self,"wave_items",[])):
+                x1=idx*5; x2=(idx+1)*5
+                amp=4+18*abs(math.sin(math.radians(p*5+idx*11)))
+                y1=160+int(amp*math.sin(math.radians(p*4+idx*18)))
+                y2=160+int(amp*math.sin(math.radians(p*4+(idx+1)*18)))
+                self.reactor_canvas.coords(item,x1,y1,x2,y2)
+                self.reactor_canvas.itemconfigure(item,fill=glow)
+            core=20+int(3*math.sin(math.radians(p*4)))
+            self.reactor_canvas.coords(self.reactor_core,cx-core,cy-core,cx+core,cy+core)
+            self.after(80,self._animate_reactor)
+        except Exception: pass
+
+    def toggle_continuous_voice(self):
+        self.continuous_voice=not self.continuous_voice
+        self.say("لائیو گفتگو فعال ہے۔ بولیں، جواب کے بعد میں دوبارہ سنوں گا۔" if self.continuous_voice else "لائیو گفتگو بند کر دی گئی ہے۔")
+        if self.continuous_voice: self.after(900,self.listen_voice)
+
+    def open_voice_settings(self):
+        win=tk.Toplevel(self); win.title("JARVIS Voice Selection"); win.geometry("480x260")
+        win.configure(bg="#15191f"); win.transient(self)
+        tk.Label(win,text="SYSTEM VOICE SELECTION",bg="#15191f",fg="#f2bd55",font=("Segoe UI",14,"bold")).pack(anchor="w",padx=18,pady=14)
+        combo=ttk.Combobox(win,state="readonly"); combo.pack(fill="x",padx=18,pady=8)
+        info=tk.StringVar(value="Windows میں نصب آوازیں لوڈ ہو رہی ہیں...")
+        tk.Label(win,textvariable=info,bg="#15191f",fg="#d8d1c5").pack(anchor="w",padx=18)
+        def load():
+            try:
+                eng=pyttsx3.init() if pyttsx3 else None
+                voices=eng.getProperty("voices") if eng else []
+                labels=[v.name+" | "+v.id for v in voices]; mapping={v.name+" | "+v.id:v.id for v in voices}
+                def apply():
+                    combo["values"]=labels
+                    for label,vid in mapping.items():
+                        if vid==self.settings.get("voice_id"): combo.set(label)
+                    if labels and not combo.get(): combo.current(0)
+                    win.voice_map=mapping
+                    info.set("صرف Windows میں نصب آوازیں منتخب کی جا سکتی ہیں؛ custom voice cloning شامل نہیں۔")
+                self.after(0,apply)
+            except Exception as exc:self.after(0,lambda:info.set("Voice list error: "+str(exc)))
+        threading.Thread(target=load,daemon=True).start()
+        def save():
+            vid=getattr(win,"voice_map",{}).get(combo.get())
+            if vid:
+                self.settings["voice_id"]=vid
+                self.config_path.write_text(json.dumps(self.settings,ensure_ascii=False,indent=2),encoding="utf-8")
+                self.say("آواز محفوظ ہو گئی۔")
+            win.destroy()
+        row=tk.Frame(win,bg="#15191f"); row.pack(fill="x",padx=18,pady=16)
+        ttk.Button(row,text="Test Voice",command=lambda:self.say("السلام علیکم، یہ جاروِس کی آواز کا ٹیسٹ ہے۔")).pack(side="left")
+        ttk.Button(row,text="Save",command=save).pack(side="right")
+
     def log_line(self,text):
         self.log.insert("end",f"[{datetime.now():%H:%M:%S}] {text}\n")
         self.log.see("end")
@@ -511,6 +604,10 @@ class JarvisApp(tk.Tk):
                 break
             try:
                 if self.engine:
+                    voice_id=self.settings.get("voice_id")
+                    if voice_id:
+                        try:self.engine.setProperty("voice",voice_id)
+                        except Exception:pass
                     self.engine.say(text)
                     self.engine.runAndWait()
                 else:
@@ -606,7 +703,9 @@ class JarvisApp(tk.Tk):
                 if not text: raise RuntimeError("آواز سمجھ نہیں آئی۔ دوبارہ بولیں یا ٹیکسٹ لکھیں۔")
                 self.after(0,lambda:(self.command.set(text),self.run_command()))
             except Exception as e:self.after(0,lambda:messagebox.showwarning("Voice input",str(e)))
-            finally:self.after(0,lambda:self.status.set("Ready"))
+            finally:
+                self.after(0,lambda:self.status.set("Ready"))
+                if self.continuous_voice: self.after(2200,self.listen_voice)
         threading.Thread(target=worker,daemon=True).start()
     def desktop_control(self, q):
         if not self.gui:
@@ -869,6 +968,8 @@ class JarvisApp(tk.Tk):
                         req=urllib.request.Request(base+"/chat/completions",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json","Authorization":"Bearer "+key})
                         with urllib.request.urlopen(req,timeout=60) as resp: data=json.loads(resp.read().decode())
                         answer=data["choices"][0]["message"]["content"]
+                if isinstance(answer,list):
+                    answer="".join(part.get("text","") for part in answer if isinstance(part,dict))
                     folder=Path.home()/"Documents"/"Jarvis-Code-Proposals"; folder.mkdir(parents=True,exist_ok=True)
                     path=folder/("Proposal_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".txt")
                     path.write_text(answer,encoding="utf-8")
@@ -1006,7 +1107,7 @@ class JarvisApp(tk.Tk):
 
         tk.Label(win,text="AI سروس منتخب کریں",bg="#15191f",fg="#e6edf3").pack(anchor="w",padx=22,pady=(4,3))
         provider_box=ttk.Combobox(win,textvariable=provider,
-            values=["OpenAI / ChatGPT","Google Gemini","DeepSeek AI","Claude AI","Cloud AI / Custom","Custom OpenAI-compatible"],
+            values=["Auto (best available)","OpenAI / ChatGPT","Google Gemini","DeepSeek AI","Claude AI","Cloud AI / Custom","Custom OpenAI-compatible"],
             state="readonly")
         provider_box.pack(fill="x",padx=22)
         provider_defaults={
@@ -1059,6 +1160,9 @@ class JarvisApp(tk.Tk):
                     return
             elif provider.get() in provider_defaults:
                 updated["base_url"]=provider_defaults[provider.get()][1]
+            profiles=dict(updated.get("ai_profiles",{}))
+            profiles[provider.get()]={"model":updated["model"],"api_key":updated["api_key"],"base_url":updated["base_url"],"enabled":updated["enabled"]}
+            updated["ai_profiles"]=profiles
             try:
                 self.config_path.write_text(json.dumps(updated,ensure_ascii=False,indent=2),encoding="utf-8")
             except Exception as e:
@@ -1091,7 +1195,7 @@ class JarvisApp(tk.Tk):
                     root=(base or "https://api.openai.com/v1").rstrip("/")
                     if not root.startswith(("https://","http://")):
                         raise ValueError("Base URL کو http:// یا https:// سے شروع ہونا چاہیے۔")
-                    payload={"model":model,"messages":[{"role":"user","content":"Reply with OK"}],"max_tokens":8}
+                    payload={"model":model,"messages":[{"role":"user","content":"Reply with OK"}]}
                     req=urllib.request.Request(root+"/chat/completions",data=json.dumps(payload).encode(),
                         headers={"Content-Type":"application/json","Authorization":"Bearer "+key},method="POST")
                     with urllib.request.urlopen(req,timeout=25) as response:
@@ -1101,23 +1205,32 @@ class JarvisApp(tk.Tk):
                 self.after(0,lambda:messagebox.showinfo("Connection test","کنکشن کامیاب ہے۔ API جواب موصول ہو گیا۔",parent=parent))
             except Exception as exc:
                 safe=str(exc)
+                if isinstance(exc,urllib.error.HTTPError):
+                    try:
+                        detail=exc.read().decode("utf-8",errors="replace")[:1200]
+                        safe=f"HTTP {exc.code}: {detail}"
+                    except Exception:
+                        safe=f"HTTP {exc.code}: {safe}"
+                elif isinstance(exc,urllib.error.URLError):
+                    safe="Network/DNS/SSL مسئلہ: "+str(getattr(exc,"reason",exc))
                 self.after(0,lambda:messagebox.showerror("Connection test failed",
-                    "کنکشن کامیاب نہیں ہوا۔ API Key، Model، Base URL اور انٹرنیٹ چیک کریں۔\\n\\n"+safe,parent=parent))
+                    "API کنکشن ناکام ہوا۔ نیچے اصل وجہ دی گئی ہے:\\n\\n"+safe+"\\n\\nAPI Key، Model، Provider اور انٹرنیٹ چیک کریں۔",parent=parent))
             finally:
                 self.after(0,lambda:self.status.set("Ready"))
         threading.Thread(target=worker,daemon=True).start()
 
     def ask_ai(self, user_text):
-        if not self.settings.get("enabled") or not self.settings.get("api_key"):
+        active_provider,active_profile=self._active_ai_settings()
+        if not self.settings.get("enabled") or not active_profile.get("api_key"):
             self.say("قدرتی AI گفتگو کے لیے AI / Plugins کھولیں، ChatGPT یا Gemini منتخب کریں اور اپنی API Key درج کریں۔")
             return
         self.status.set("AI سوچ رہا ہے...")
         self.log_line("JARVIS: آپ کی بات سمجھ رہا ہوں...")
         def worker():
             try:
-                provider=self.settings.get("provider","OpenAI / ChatGPT")
-                model=self.settings.get("model","gpt-4o-mini")
-                key=self.settings.get("api_key","")
+                provider,profile=self._active_ai_settings()
+                model=profile.get("model",self.settings.get("model","gpt-4.1"))
+                key=profile.get("api_key",self.settings.get("api_key",""))
                 system=("You are SHEHARYAR JARVIS, a helpful multilingual Windows desktop assistant. Understand and reply naturally in the user's language, including Urdu script, Roman Urdu, Punjabi, English and other languages. "
                 "Never claim full unrestricted access. Return ONLY JSON with keys reply and action. For ordinary conversation action=null. "
                 "Allowed actions: mouse_move with direction right/left/up/down; mouse_click with button left/right/double; "
@@ -1142,7 +1255,7 @@ class JarvisApp(tk.Tk):
                     with urllib.request.urlopen(req,timeout=45) as resp:data=json.loads(resp.read().decode())
                     answer="".join(p.get("text","") for p in data.get("content",[]) if p.get("type")=="text")
                 else:
-                    base=(self.settings.get("base_url","https://api.openai.com/v1") or "https://api.openai.com/v1").strip().rstrip("/")
+                    base=(profile.get("base_url",self.settings.get("base_url","https://api.openai.com/v1")) or "https://api.openai.com/v1").strip().rstrip("/")
                     if not base.startswith(("https://","http://")):
                         raise ValueError("API Base URL must start with https:// or http://")
                     payload={"model":model,"messages":[{"role":"system","content":system}]+history+[{"role":"user","content":user_text}],"temperature":0.3}

@@ -13,6 +13,11 @@ import queue
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from pathlib import Path
+
+try:
+    from plugin_hub import PluginHubWindow
+except Exception:
+    PluginHubWindow = None
 from datetime import datetime
 
 try:
@@ -629,11 +634,11 @@ class JarvisApp(tk.Tk):
         self.open_url(urls[name])
 
     def open_plugin_store(self):
-        win=tk.Toplevel(self); win.title("59 KING Plugin Store"); win.geometry("480x420")
-        tk.Label(win,text="59 KING • QUICK CONNECT",font=("Segoe UI",16,"bold"),fg=BLUE).pack(pady=12)
-        tk.Label(win,text="یہ صرف ویب شارٹ کٹس ہیں، حقیقی API پلگ اِن کنکشن نہیں۔").pack(pady=4)
-        for name,url in [("WhatsApp Web","https://web.whatsapp.com"),("Telegram Web","https://web.telegram.org"),("VLC Player","https://www.videolan.org/vlc/"),("Discord","https://discord.com/app"),("Shotstack","https://shotstack.io/")]:
-            ttk.Button(win,text="Open "+name,command=lambda u=url:self.open_url(u)).pack(fill="x",padx=25,pady=5)
+        """Open the Anything App / Plugin Hub. API secrets stay in memory only."""
+        if PluginHubWindow is None:
+            messagebox.showerror("59 KING Plugin Hub", "Plugin Hub module load نہیں ہوا۔ plugin_hub.py کو Jarvis فولڈر میں رکھیں۔")
+            return
+        PluginHubWindow(self)
 
     def launch_system_tool(self,tool):
         try:

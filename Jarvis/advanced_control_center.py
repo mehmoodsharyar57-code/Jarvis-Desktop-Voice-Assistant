@@ -175,13 +175,59 @@ class AdvancedControlCenter:
         p=self.maint_tab
         tk.Label(p,text="کوڈ اپ گریڈ، اپ ڈیٹ اور بیک اپ — تمام تبدیلیاں آپ کی اجازت سے۔",
                  bg="#100b0e",fg="#f2bd55",wraplength=760).pack(pady=12)
+        self._btn(p,"Ask Connected AI to Plan a Self-Upgrade",self.ai_self_upgrade)
         self._btn(p,"Create an AI code-improvement request",self.code_upgrade_request)
+        self._btn(p,"Full backup before code changes",self.backup_full_project)
         self._btn(p,"Back up Jarvis settings and plugin data",self.backup_data)
         self._btn(p,"Full backup: user data + project source",self.backup_full_project)
         self._btn(p,"Restore settings / plugin backup",self.restore_data)
         self._btn(p,"Check and download latest Windows release",self.download_update)
         tk.Label(p,text="نوٹ: Code Lab تبدیلی کی تجویز محفوظ کرتا ہے؛ خودکار source-code editing ابھی فعال نہیں۔",
                  bg="#100b0e",fg="#e9dfcf",wraplength=760).pack(pady=14)
+
+    def ai_self_upgrade(self):
+        req=simpledialog.askstring(
+            "59 KING AI Self-Upgrade",
+            "کیا چیز اپ گریڈ کرنی ہے؟ مثال: نئی زبان، نیا فیچر، تھیم یا بگ فکس:",
+            parent=self.win
+        )
+        if not req:
+            return
+        if not getattr(self.app, "settings", {}).get("api_key"):
+            messagebox.showwarning(
+                "AI connection required",
+                "پہلے AI Connections میں ChatGPT یا Gemini کی درست API Key لگا کر Test Connection کریں۔",
+                parent=self.win
+            )
+            return
+        folder=Path.home()/"Documents"/"Jarvis-Feature-Requests"
+        folder.mkdir(parents=True,exist_ok=True)
+        path=folder/("self_upgrade_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".txt")
+        path.write_text(
+            "59 KING JARVIS SELF-UPGRADE REQUEST\\n"
+            "Preserve every existing feature; do not delete or silently replace working functions.\\n"
+            "Prepare a minimal, file-by-file implementation plan, dependencies, tests, backup and rollback steps.\\n"
+            "Do not claim code has been changed. Require explicit user approval before applying source changes.\\n\\n"
+            "User request:\\n"+req,
+            encoding="utf-8"
+        )
+        prompt=(
+            "You are the upgrade planner for SHEHARYAR JARVIS AI — 59 KING Edition. "
+            "The user wants this self-upgrade: "+req+"\\n"
+            "Preserve all existing functions and the current red/black/gold Jarvis interface unless the user explicitly requests a theme change. "
+            "Return a practical implementation plan with exact modules/files to inspect, minimal changes, dependencies, tests, backup and rollback. "
+            "Clearly distinguish what can be done locally from what needs an API or user permission. "
+            "Do not say you edited files or installed anything; this is a proposal only. "
+            "Reply in Urdu script."
+        )
+        self.app.ask_ai(prompt)
+        messagebox.showinfo(
+            "Upgrade request sent",
+            "آپ کی درخواست محفوظ کر دی گئی ہے اور منسلک AI کو اپ گریڈ پلان بنانے کے لیے بھیج دی گئی ہے.\\n"
+            "اصل پروگرام کے کوڈ میں تبدیلی ابھی خودکار طور پر لاگو نہیں ہوئی؛ پہلے پلان، بیک اپ، ٹیسٹ اور آپ کی منظوری ضروری ہے.\\n"
+            "Saved: "+str(path),
+            parent=self.win
+        )
 
     def code_upgrade_request(self):
         req=simpledialog.askstring("Improve Jarvis","کون سا فیچر بہتر یا شامل کرنا ہے؟",parent=self.win)

@@ -150,6 +150,24 @@ class JarvisApp(tk.Tk):
         reactor=tk.Canvas(center,height=330,bg="#08070a",highlightthickness=0)
         reactor.pack(fill="x",padx=12)
         reactor.update_idletasks()
+        # Option 1 armor silhouette: helmet, shoulders, chest plating and glowing eyes.
+        armor_red="#d71920"; armor_dark="#64131a"; armor_glow="#ff3542"
+        reactor.create_polygon(278,18,342,18,360,48,355,104,335,132,310,145,
+                               285,132,265,104,260,48,fill="#09070a",
+                               outline=armor_red,width=3)
+        reactor.create_line(278,48,292,58,310,53,328,58,342,48,fill=armor_glow,width=3)
+        reactor.create_line(274,76,292,84,310,80,328,84,346,76,fill=armor_red,width=2)
+        reactor.create_line(285,111,300,123,310,126,320,123,335,111,fill=armor_red,width=2)
+        reactor.create_polygon(260,132,228,145,200,178,190,218,215,247,245,257,
+                               260,220,275,190,310,176,345,190,360,220,375,257,
+                               405,247,430,218,420,178,392,145,360,132,
+                               fill="#09070a",outline=armor_dark,width=4)
+        reactor.create_line(260,145,285,164,310,176,335,164,360,145,fill=armor_red,width=3)
+        reactor.create_line(245,190,270,210,280,260,310,278,340,260,350,210,375,190,
+                           fill=armor_red,width=3)
+        reactor.create_line(270,210,292,230,310,238,328,230,350,210,fill=armor_dark,width=3)
+        reactor.create_line(210,218,235,232,250,255,fill=armor_red,width=2)
+        reactor.create_line(410,218,385,232,370,255,fill=armor_red,width=2)
         cx=310; cy=160
         for r,col,w in [(132,"#5d141a",3),(116,"#c51c24",3),(99,"#6e1a22",2),(80,"#e32a31",4),(62,"#7ccfff",5),(44,"#b5eaff",4),(25,"#ffffff",2)]:
             reactor.create_oval(cx-r,cy-r,cx+r,cy+r,outline=col,width=w)

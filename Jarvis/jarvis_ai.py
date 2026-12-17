@@ -62,7 +62,7 @@ class JarvisApp(tk.Tk):
         self.speech_thread.start()
         self.config_path = Path(os.getenv("APPDATA", str(Path.home()))) / "SheharyarJarvis" / "settings.json"
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
-        self.settings = {"provider":"OpenAI / ChatGPT","api_key":"","model":"gpt-4o-mini","base_url":"https://api.openai.com/v1","enabled":True}
+        self.settings = {"provider":"OpenAI / ChatGPT","api_key":"","model":"gpt-6.3-astra","base_url":"https://api.openai.com/v1","enabled":True}
         try:
             if self.config_path.exists():
                 self.settings.update(json.loads(self.config_path.read_text(encoding="utf-8")))
@@ -839,7 +839,7 @@ class JarvisApp(tk.Tk):
             def worker():
                 try:
                     provider=self.settings.get("provider","OpenAI / ChatGPT")
-                    model=self.settings.get("model","gpt-4o-mini"); key=self.settings.get("api_key","")
+                    model=self.settings.get("model","gpt-6.3-astra"); key=self.settings.get("api_key","")
                     system=("You are a senior Python desktop application engineer. For the user's request, provide an implementation plan, exact code snippets, dependencies and tests. Never claim code was changed. Never auto-apply code. Require human review. Do not provide malware, credential theft, stealth, security bypass or destructive automation.")
                     if provider=="Google Gemini":
                         payload={"system_instruction":{"parts":[{"text":system}]},"contents":[{"role":"user","parts":[{"text":request}]}]}
@@ -994,10 +994,10 @@ class JarvisApp(tk.Tk):
             state="readonly")
         provider_box.pack(fill="x",padx=22)
         provider_defaults={
-            "OpenAI / ChatGPT":("gpt-4o-mini","https://api.openai.com/v1"),
-            "Google Gemini":("gemini-2.0-flash","https://generativelanguage.googleapis.com"),
+            "OpenAI / ChatGPT":("gpt-6.3-astra","https://api.openai.com/v1"),
+            "Google Gemini":("gemini-3.8-flash","https://generativelanguage.googleapis.com"),
             "DeepSeek AI":("deepseek-chat","https://api.deepseek.com"),
-            "Claude AI":("claude-3-5-haiku-latest","https://api.anthropic.com")}
+            "Claude AI":("claude-sonnet-5-5","https://api.anthropic.com")}
         def provider_changed(_event=None):
             if provider.get() in provider_defaults:
                 model.set(provider_defaults[provider.get()][0])
@@ -1055,6 +1055,23 @@ class JarvisApp(tk.Tk):
         ttk.Button(buttons,text="Save settings",command=save).pack(side="right")
         ttk.Button(buttons,text="Cancel",command=win.destroy).pack(side="right",padx=8)
 
+    @staticmethod
+    def _safe_api_error(exc, secret=""):
+        if isinstance(exc, urllib.error.HTTPError):
+            try: detail=exc.read(1200).decode("utf-8",errors="replace")
+            except Exception: detail="Provider returned an HTTP error."
+            if exc.code==401: message="HTTP 401: API Key غلط، منسوخ، یا غیر مجاز ہے۔"
+            elif exc.code==403: message="HTTP 403: API Key یا اکاؤنٹ کی اجازت چیک کریں۔"
+            elif exc.code==404: message="HTTP 404: Model ID یا API endpoint دستیاب نہیں۔"
+            elif exc.code==429: message="HTTP 429: API quota، billing یا rate limit پوری ہو گئی ہے۔"
+            elif exc.code>=500: message=f"HTTP {exc.code}: AI سروس عارضی طور پر دستیاب نہیں۔"
+            else: message=f"HTTP {exc.code}: {detail}"
+        elif isinstance(exc, urllib.error.URLError):
+            message="نیٹ ورک کنکشن ناکام: "+str(getattr(exc,"reason",exc))
+        else: message=str(exc)
+        if secret: message=message.replace(secret,"[API KEY HIDDEN]")
+        return message[:1400]
+
     def test_ai_connection(self,provider,model,key,base,parent):
         self.status.set("AI connection test...")
         def worker():
@@ -1084,9 +1101,9 @@ class JarvisApp(tk.Tk):
                         raise RuntimeError("Provider نے کوئی جواب نہیں دیا۔")
                 self.after(0,lambda:messagebox.showinfo("Connection test","کنکشن کامیاب ہے۔ API جواب موصول ہو گیا۔",parent=parent))
             except Exception as exc:
-                safe=str(exc)
-                self.after(0,lambda:messagebox.showerror("Connection test failed",
-                    "کنکشن کامیاب نہیں ہوا۔ API Key، Model، Base URL اور انٹرنیٹ چیک کریں۔\\n\\n"+safe,parent=parent))
+                safe=self._safe_api_error(exc,key)
+                self.after(0,lambda s=safe:messagebox.showerror("Connection test failed",
+                    "کنکشن کامیاب نہیں ہوا۔ وجہ:\\n\\n"+s,parent=parent))
             finally:
                 self.after(0,lambda:self.status.set("Ready"))
         threading.Thread(target=worker,daemon=True).start()
@@ -1137,13 +1154,8 @@ class JarvisApp(tk.Tk):
                 result=json.loads(answer[start:end+1]) if start>=0 and end>start else {"reply":answer,"action":None}
                 self.chat_history.extend([{"role":"user","content":user_text},{"role":"assistant","content":answer}])
                 self.after(0,lambda:self.handle_ai_result(result))
-            except urllib.error.HTTPError as e:
-                try: detail=e.read().decode("utf-8",errors="replace")
-                except Exception: detail=str(e)
-                detail=detail[:900]
-                self.after(0,lambda d=detail,c=e.code:self.say(f"AI API error {c}: "+d))
             except Exception as e:
-                msg=str(e)
+                msg=self._safe_api_error(e,self.settings.get("api_key",""))
                 self.after(0,lambda m=msg:self.say("AI رابطہ ناکام ہوا: "+m))
             finally:self.after(0,lambda:self.status.set("Ready"))
         threading.Thread(target=worker,daemon=True).start()

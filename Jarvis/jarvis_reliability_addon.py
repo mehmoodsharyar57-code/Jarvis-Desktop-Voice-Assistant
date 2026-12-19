@@ -12,7 +12,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 import tkinter as tk
 
-VERSION = "1.8.1"
+VERSION = "1.0.10"  # Installed version reported for the current Windows build
 REPO_API = "https://api.github.com/repos/mehmoodsharyar57-code/Jarvis-Desktop-Voice-Assistant"
 
 

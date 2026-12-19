@@ -1,0 +1,24 @@
+name: Validate JARVIS Additive Modules
+on:
+  pull_request:
+    paths:
+      - 'Jarvis/jarvis_ai.py'
+      - 'Jarvis/jarvis_reliability_addon.py'
+      - 'Jarvis/jarvis_self_development.py'
+      - 'Jarvis/jarvis_web_pc_agent.py'
+      - 'Jarvis/advanced_control_center.py'
+      - 'Jarvis/advanced_features.py'
+      - '.github/workflows/validate-jarvis-addons.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax-check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile all changed and related modules
+        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/jarvis_reliability_addon.py Jarvis/jarvis_self_development.py Jarvis/jarvis_web_pc_agent.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py

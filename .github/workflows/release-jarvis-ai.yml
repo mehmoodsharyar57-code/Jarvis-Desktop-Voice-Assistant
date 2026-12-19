@@ -1,0 +1,43 @@
+name: Release SHEHARYAR JARVIS AI Windows Build
+on:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-jarvis.txt
+      - name: Validate Python syntax
+        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/jarvis_reliability_addon.py Jarvis/jarvis_self_development.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py
+      - name: Build standalone EXE
+        run: pyinstaller --noconfirm --clean --windowed --onefile --name "SHEHARYAR-JARVIS-AI-59-KING" Jarvis/jarvis_ai.py
+      - name: Package Windows ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release/JARVIS-59-KING | Out-Null
+          Copy-Item dist/SHEHARYAR-JARVIS-AI-59-KING.exe release/JARVIS-59-KING/
+          @"
+          SHEHARYAR JARVIS AI — 59 KING Edition
+          Run SHEHARYAR-JARVIS-AI-59-KING.exe on Windows 10/11.
+          Preserve existing user settings and features. Voice uses pyttsx3 with Windows SAPI fallback.
+          AI providers require internet access and a valid API key. Provider usage may incur charges.
+          "@ | Set-Content -Encoding UTF8 release/JARVIS-59-KING/README.txt
+          Compress-Archive -Path release/JARVIS-59-KING/* -DestinationPath release/SHEHARYAR-JARVIS-AI-59-KING-Windows.zip -Force
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: SHEHARYAR JARVIS AI — 59 KING Edition ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/SHEHARYAR-JARVIS-AI-59-KING.exe
+            release/SHEHARYAR-JARVIS-AI-59-KING-Windows.zip

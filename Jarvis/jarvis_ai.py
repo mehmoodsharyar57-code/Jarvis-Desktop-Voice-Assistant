@@ -1205,5 +1205,12 @@ class JarvisApp(tk.Tk):
             reply += " (ماؤس/کی بورڈ کنٹرول دستیاب نہیں۔)"
         self.say(reply)
 
+# Additive reliability fixes; original feature methods remain in this file.
+try:
+    from jarvis_reliability_addon import install as _install_jarvis_reliability
+    _install_jarvis_reliability(JarvisApp)
+except Exception as _reliability_error:
+    print("JARVIS reliability add-on could not load:", _reliability_error)
+
 if __name__=="__main__":
     JarvisApp().mainloop()

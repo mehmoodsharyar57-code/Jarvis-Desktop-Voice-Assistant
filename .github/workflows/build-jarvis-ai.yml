@@ -8,8 +8,10 @@ on:
       - 'Jarvis/advanced_features.py'
       - 'requirements-jarvis.txt'
       - '.github/workflows/build-jarvis-ai.yml'
+    tags:
+      - 'v*'
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -55,3 +57,13 @@ jobs:
         with:
           name: SHEHARYAR-JARVIS-AI-59-KING-EXE
           path: dist/SHEHARYAR-JARVIS-AI-59-KING.exe
+
+      - name: Publish GitHub Release assets
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: SHEHARYAR JARVIS AI — 59 KING Edition ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/SHEHARYAR-JARVIS-AI-59-KING.exe
+            release/SHEHARYAR-JARVIS-AI-59-KING-Windows.zip

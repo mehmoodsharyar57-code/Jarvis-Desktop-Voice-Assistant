@@ -189,3 +189,10 @@ def install(app_class):
         install_self_development(AdvancedControlCenter)
     except Exception as exc:
         print("JARVIS self-development add-on could not load:", exc)
+
+    # Load Web + PC Agent as a separate additive module.
+    try:
+        from jarvis_web_pc_agent import install as install_web_pc_agent
+        install_web_pc_agent(app_class)
+    except Exception as exc:
+        print("JARVIS Web + PC Agent could not load:", exc)

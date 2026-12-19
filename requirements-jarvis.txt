@@ -6,3 +6,4 @@ PyAudio>=0.2.14
 pyinstaller>=6.0
 numpy>=1.26
 sounddevice>=0.4.6
+vosk>=0.3.45

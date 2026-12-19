@@ -6,7 +6,12 @@ import subprocess
 import sys
 from pathlib import Path
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog, messagebox, simpledialog
+
+try:
+    from jarvis_ultimate_services import FileTransfer, SystemDiagnostics, DirectMediaDownloader, BrowserLauncher, SelfDevelopmentStager
+except ImportError:
+    from .jarvis_ultimate_services import FileTransfer, SystemDiagnostics, DirectMediaDownloader, BrowserLauncher, SelfDevelopmentStager
 
 try:
     from ultimate_platform import BackupManager, TestRunner, AIProviderConfig
@@ -79,6 +84,11 @@ class UltimateControlCenter:
         self._button(right,"پروجیکٹ ٹیسٹ چلائیں",self.run_tests)
         self._button(right,"AI Provider سیٹنگ محفوظ کریں",self.save_provider)
         self._button(right,"موجودہ AI Provider دکھائیں",self.show_providers)
+        self._button(right,"PC Health مکمل رپورٹ",self.system_report)
+        self._button(right,"فائل USB / فولڈر میں کاپی کریں",self.copy_to_drive)
+        self._button(right,"ویب سائٹ کھولیں",self.open_website)
+        self._button(right,"مجاز Direct Media URL ڈاؤنلوڈ",self.download_direct_file)
+        self._button(right,"Self-Development کوڈ تجویز بنائیں",self.stage_code_proposal)
         tk.Label(right,text="نوٹ: Self-development، مکمل browser automation، YouTube OAuth اور مقامی offline LLM ابھی مکمل نہیں۔",
                  bg=panel,fg=fg,wraplength=230,justify="left").pack(padx=12,pady=14)
         self.output=tk.Text(right,height=9,bg="#09080b",fg=fg,wrap="word")
@@ -138,3 +148,75 @@ class UltimateControlCenter:
 
     def show_providers(self):
         self._log(json.dumps(self.providers.list_providers(),ensure_ascii=False,indent=2))
+
+    def system_report(self):
+        try:
+            report = SystemDiagnostics().snapshot()
+            self._log("PC HEALTH REPORT:\\n" + json.dumps(report, ensure_ascii=False, indent=2))
+        except Exception as exc:
+            messagebox.showerror("System report", str(exc), parent=self.win)
+
+    def copy_to_drive(self):
+        source = filedialog.askopenfilename(parent=self.win, title="کاپی کرنے والی فائل منتخب کریں")
+        if not source:
+            return
+        destination = filedialog.askdirectory(parent=self.win, title="USB یا منزل والا فولڈر منتخب کریں")
+        if not destination:
+            return
+        if not messagebox.askyesno("اجازت", "کیا یہ فائل منتخب منزل میں کاپی کرنی ہے؟\\n" + source + "\\n→ " + destination, parent=self.win):
+            return
+        try:
+            target = FileTransfer.copy_file(source, destination)
+            self._log("File copied and size-verified: " + str(target))
+            messagebox.showinfo("کامیابی", "فائل کاپی اور سائز ویریفائی ہوگیا۔\\n" + str(target), parent=self.win)
+        except Exception as exc:
+            messagebox.showerror("Copy failed", str(exc), parent=self.win)
+
+    def open_website(self):
+        url = simpledialog.askstring("ویب سائٹ", "مکمل HTTP/HTTPS لنک لکھیں:", parent=self.win)
+        if not url:
+            return
+        try:
+            BrowserLauncher.open_website(url)
+            self._log("Website open requested: " + url)
+        except Exception as exc:
+            messagebox.showerror("Website", str(exc), parent=self.win)
+
+    def download_direct_file(self):
+        url = simpledialog.askstring("Direct download", "مجاز direct file/media URL لکھیں:", parent=self.win)
+        if not url:
+            return
+        destination = filedialog.asksaveasfilename(parent=self.win, title="فائل محفوظ کریں")
+        if not destination:
+            return
+        if not messagebox.askyesno("Download permission", "کیا یہ direct URL ڈاؤنلوڈ کرنا ہے؟\\n" + url, parent=self.win):
+            return
+        def worker():
+            try:
+                path = DirectMediaDownloader.download(url, destination)
+                self.win.after(0, lambda: self._log("Downloaded: " + str(path)))
+            except Exception as exc:
+                error = str(exc)
+                self.win.after(0, lambda e=error: messagebox.showerror("Download failed", e, parent=self.win))
+        import threading
+        threading.Thread(target=worker, daemon=True).start()
+        self._log("Direct download started…")
+
+    def stage_code_proposal(self):
+        relative = simpledialog.askstring("Self-development", "پروجیکٹ کے اندر فائل کا relative path لکھیں (مثلاً Jarvis/example.py):", parent=self.win)
+        if not relative:
+            return
+        reason = simpledialog.askstring("Reason", "یہ تبدیلی کیوں چاہیے؟", parent=self.win)
+        if not reason:
+            return
+        proposed = filedialog.askopenfilename(parent=self.win, title="AI کی تیار کردہ proposed code فائل منتخب کریں", filetypes=[("Text / Python", "*.py *.txt *.json *.md"), ("All files", "*.*")])
+        if not proposed:
+            return
+        try:
+            text = Path(proposed).read_text(encoding="utf-8")
+            stager = SelfDevelopmentStager(PROJECT_ROOT, APP_DIR / "staged-code")
+            staged = stager.stage(relative, text, reason)
+            self._log("Self-development proposal staged for review: " + str(staged))
+            messagebox.showinfo("Proposal staged", "کوڈ ابھی تبدیل نہیں کیا گیا۔ پہلے proposal review اور tests کریں؛ approved apply الگ قدم ہے۔\\n" + str(staged), parent=self.win)
+        except Exception as exc:
+            messagebox.showerror("Self-development", str(exc), parent=self.win)

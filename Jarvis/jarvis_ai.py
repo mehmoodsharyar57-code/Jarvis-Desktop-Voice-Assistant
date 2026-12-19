@@ -36,6 +36,11 @@ try:
 except Exception:
     UltimateControlCenter = None
 
+try:
+    from offline_ai import OfflineAIClient
+except Exception:
+    OfflineAIClient = None
+
 APP = "SHEHARYAR JARVIS AI — 59 KING Edition"
 BLUE = "#8b1e1e"  # armor red
 BG = "#101316"   # graphite
@@ -581,6 +586,28 @@ class JarvisApp(tk.Tk):
         threading.Thread(target=worker,daemon=True).start()
         self.say("براہ راست فائل ڈاؤنلوڈ شروع ہے۔")
     def listen_voice(self):
+        if self.advanced_features and self.advanced_features.offline_mode:
+            if OfflineAIClient is None:
+                messagebox.showerror("Offline Voice", "آف لائن وائس ماڈیول لوڈ نہیں ہوا۔")
+                return
+            model_path = self.settings.get("vosk_model_path", "")
+            if not model_path:
+                model_path = filedialog.askdirectory(title="Vosk آف لائن اسپیچ ماڈل فولڈر منتخب کریں")
+                if not model_path:
+                    return
+                self.settings["vosk_model_path"] = model_path
+                self.config_path.write_text(json.dumps(self.settings, ensure_ascii=False, indent=2), encoding="utf-8")
+            def offline_worker():
+                try:
+                    self.after(0, lambda: self.status.set("Offline listening..."))
+                    text = OfflineAIClient.transcribe_vosk(model_path)
+                    self.after(0, lambda t=text: (self.command.set(t), self.run_command()))
+                except Exception as exc:
+                    self.after(0, lambda e=str(exc): messagebox.showwarning("Offline Voice", e))
+                finally:
+                    self.after(0, lambda: self.status.set("Offline Ready"))
+            threading.Thread(target=offline_worker, daemon=True).start()
+            return
         if not sr:
             messagebox.showinfo("Voice","Voice recognition package missing. Reinstall using requirements.")
             return
@@ -1127,6 +1154,29 @@ class JarvisApp(tk.Tk):
         threading.Thread(target=worker,daemon=True).start()
 
     def ask_ai(self, user_text):
+        if self.advanced_features and self.advanced_features.offline_mode:
+            if OfflineAIClient is None:
+                self.say("آف لائن AI ماڈیول دستیاب نہیں۔")
+                return
+            self.status.set("مقامی آف لائن AI سوچ رہا ہے...")
+            self.log_line("JARVIS: مقامی ماڈل سے جواب تیار ہو رہا ہے...")
+            def offline_worker():
+                try:
+                    model = self.settings.get("offline_model", "qwen2.5:0.5b")
+                    endpoint = self.settings.get("offline_endpoint", "http://127.0.0.1:11434")
+                    client = OfflineAIClient(endpoint, model)
+                    system = ("You are SHEHARYAR JARVIS, a helpful desktop assistant. Reply naturally in the same language as the user, preferably Urdu script for Urdu. "
+                              "Do not claim internet access. Do not execute code or risky actions. For desktop actions, explain that the user must use the approved controls.")
+                    history = self.chat_history[-10:] + [{"role": "user", "content": user_text}]
+                    answer = client.chat(history, system=system)
+                    self.chat_history.extend([{"role": "user", "content": user_text}, {"role": "assistant", "content": answer}])
+                    self.after(0, lambda a=answer: self.say(a))
+                except Exception as exc:
+                    self.after(0, lambda e=str(exc): self.say("آف لائن AI دستیاب نہیں: " + e + "۔ Ollama چلائیں اور مقامی ماڈل ڈاؤنلوڈ رکھیں۔"))
+                finally:
+                    self.after(0, lambda: self.status.set("Offline Ready"))
+            threading.Thread(target=offline_worker, daemon=True).start()
+            return
         if not self.settings.get("enabled") or not self.settings.get("api_key"):
             self.say("قدرتی AI گفتگو کے لیے AI / Plugins کھولیں، ChatGPT یا Gemini منتخب کریں اور اپنی API Key درج کریں۔")
             return

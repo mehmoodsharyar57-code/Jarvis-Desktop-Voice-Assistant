@@ -8,6 +8,7 @@ on:
       - 'Jarvis/advanced_features.py'
       - 'Jarvis/ultimate_platform.py'
       - 'Jarvis/ultimate_control_center.py'
+      - 'Jarvis/jarvis_ultimate_services.py'
       - 'tests/**'
       - 'requirements-jarvis.txt'
       - '.github/workflows/build-jarvis-ai.yml'
@@ -26,7 +27,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-jarvis.txt
       - name: Validate Python syntax
-        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py Jarvis/ultimate_platform.py Jarvis/ultimate_control_center.py tests
+        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py Jarvis/ultimate_platform.py Jarvis/ultimate_control_center.py Jarvis/jarvis_ultimate_services.py tests
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Build standalone EXE

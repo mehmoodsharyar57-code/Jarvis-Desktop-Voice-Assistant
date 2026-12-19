@@ -10,7 +10,7 @@ import subprocess
 import webbrowser
 from pathlib import Path
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
+from tkinter import ttk, messagebox, filedialog, simpledialog
 
 class WebPcAgentWindow:
     def __init__(self, app):
@@ -204,7 +204,7 @@ class WebPcAgentWindow:
         except Exception as exc: messagebox.showerror("Task list", str(exc), parent=self.win)
 
     def type_text(self):
-        value = tk.simpledialog.askstring("Type text", "کون سا متن فعال ونڈو میں لکھنا ہے؟", parent=self.win)
+        value = simpledialog.askstring("Type text", "کون سا متن فعال ونڈو میں لکھنا ہے؟", parent=self.win)
         if value is None: return
         if not messagebox.askyesno("اجازت", "فعال ونڈو میں یہ متن پیسٹ کیا جائے؟\n"+value[:500], parent=self.win): return
         try:

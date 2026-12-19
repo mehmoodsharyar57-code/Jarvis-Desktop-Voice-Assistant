@@ -182,3 +182,10 @@ def install(app_class):
     app_class._speech_worker = _speech_worker
     app_class.check_for_updates = _check_for_updates
     app_class._show_king_update = _show_king_update
+    # Add the new self-development UI without replacing existing control-center methods.
+    try:
+        from advanced_control_center import AdvancedControlCenter
+        from jarvis_self_development import install_self_development
+        install_self_development(AdvancedControlCenter)
+    except Exception as exc:
+        print("JARVIS self-development add-on could not load:", exc)

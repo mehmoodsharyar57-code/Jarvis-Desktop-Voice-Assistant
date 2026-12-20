@@ -31,6 +31,11 @@ try:
 except Exception:
     AdvancedControlCenter = None
 
+try:
+    from jarvis_new_features import JarvisNewFeatures
+except Exception:
+    JarvisNewFeatures = None
+
 APP = "SHEHARYAR JARVIS AI — 59 KING Edition"
 BLUE = "#8b1e1e"  # armor red
 BG = "#101316"   # graphite
@@ -78,6 +83,7 @@ class JarvisApp(tk.Tk):
             self.gui = None
         self._build()
         self.advanced_features = AdvancedFeatureServices() if AdvancedFeatureServices else None
+        self.new_features = JarvisNewFeatures(self.advanced_features.errors if self.advanced_features else None) if JarvisNewFeatures else None
         self.say("السلام علیکم! جاروِس تیار ہے۔ آپ اردو یا انگریزی میں حکم دے سکتے ہیں۔")
         self.after(1500, self.refresh_health)
 
@@ -208,7 +214,7 @@ class JarvisApp(tk.Tk):
         for label,cmd in [("System Info",self.refresh_health),("Calculator",lambda:self.launch_system_tool("calc")),
                           ("Notepad",lambda:self.launch_system_tool("notepad")),("Task Manager",self.show_task_manager),
                           ("Copy File",self.copy_file),("Add App / Website",self.universal_connect),
-                          ("Improve Jarvis",self.code_lab),("Advanced Features",self.open_advanced_features),("Voice / Repair / Update",self.open_voice_repair_update),("Check Updates",self.check_for_updates)]:
+                          ("Improve Jarvis",self.code_lab),("Advanced Features",self.open_advanced_features),("Voice / Repair / Update",self.open_voice_repair_update),("New 10 Features",self.open_new_features),("Check Updates",self.check_for_updates)]:
             ttk.Button(toolsbar,text=label,command=cmd).pack(side="left",expand=True,fill="x",padx=2)
         # Right side live settings cards
         right=tk.Frame(body,bg="#050609"); right.grid(row=0,column=2,sticky="nsew")
@@ -569,12 +575,115 @@ class JarvisApp(tk.Tk):
             except Exception as e:self.after(0,lambda:messagebox.showerror("Download failed",str(e)))
         threading.Thread(target=worker,daemon=True).start()
         self.say("براہ راست فائل ڈاؤنلوڈ شروع ہے۔")
+    def open_new_features(self):
+        if not self.new_features:
+            messagebox.showerror("59 KING", "نئے فیچر ماڈیول لوڈ نہیں ہوئے۔")
+            return
+        win=tk.Toplevel(self)
+        win.title("59 KING — New 10 Features")
+        win.geometry("760x700")
+        win.configure(bg="#090608")
+        tk.Label(win,text="♛  59 KING — NEW 10 FEATURES + OWNER VOICE ID",
+                 bg="#090608",fg="#f3d58d",font=("Segoe UI",15,"bold")).pack(pady=12)
+        body=tk.Frame(win,bg="#090608"); body.pack(fill="both",expand=True,padx=16,pady=8)
+        def launch():
+            name=simpledialog.askstring("Smart App Launcher","پروگرام کا نام لکھیں، مثلاً Notepad یا Chrome:",parent=win)
+            if not name:return
+            try:
+                self.new_features.launch_app(name); self.say("پروگرام کھولنے کی کمانڈ دے دی گئی۔")
+            except Exception as exc:
+                self.advanced_features.errors.record("app-launch",exc)
+                messagebox.showerror("App Launcher",str(exc),parent=win)
+        def arrange(layout):
+            try:
+                n=self.new_features.arrange_windows(layout)
+                messagebox.showinfo("Window Management",f"{n} ونڈوز ترتیب دی گئیں۔",parent=win)
+            except Exception as exc: messagebox.showwarning("Window Management",str(exc),parent=win)
+        def battery():
+            try:
+                data=self.new_features.battery_status()
+                messagebox.showinfo("Battery & Power",json.dumps(data,ensure_ascii=False,indent=2),parent=win)
+            except Exception as exc: messagebox.showwarning("Battery",str(exc),parent=win)
+        def wifi():
+            try: messagebox.showinfo("Wi-Fi Status",self.new_features.wifi_status(),parent=win)
+            except Exception as exc: messagebox.showwarning("Wi-Fi",str(exc),parent=win)
+        def duplicates():
+            folder=filedialog.askdirectory(parent=win,title="Choose folder to scan")
+            if not folder:return
+            try:
+                groups=self.new_features.find_duplicates(folder)
+                messagebox.showinfo("Duplicate File Finder",
+                    "\n\n".join("\n".join(g) for g in groups[:30]) or "کوئی ڈپلیکیٹ فائل نہیں ملی۔",parent=win)
+            except Exception as exc: messagebox.showerror("Duplicate Finder",str(exc),parent=win)
+        def health():
+            data=self.new_features.system_health()
+            messagebox.showinfo("System Health",json.dumps(data,ensure_ascii=False,indent=2),parent=win)
+        def backup():
+            source=filedialog.askdirectory(parent=win,title="Select folder to back up")
+            if not source:return
+            destination=filedialog.askdirectory(parent=win,title="Choose backup destination")
+            if not destination:return
+            try:
+                path=self.new_features.backup_folder(source,destination)
+                messagebox.showinfo("Smart Backup","بیک اپ محفوظ ہو گیا:\n"+path,parent=win)
+            except Exception as exc: messagebox.showerror("Smart Backup",str(exc),parent=win)
+        def history():
+            rows=self.new_features.voice_history(100)
+            messagebox.showinfo("Voice Command History",
+                "\n".join(f"{x.get('time')} | {'قبول' if x.get('accepted') else 'رد'} | {x.get('text')}" for x in rows[-50:]) or "ابھی وائس ہسٹری خالی ہے۔",parent=win)
+        def wake():
+            try:
+                self.advanced_features.start_wake_word(
+                    lambda:self.after(0,self.listen_voice),phrase="hello jarvis")
+                messagebox.showinfo("Wake Word","ہمہ وقت سننا شروع ہو گیا۔ بند کرنے کے لیے Stop Wake Word دبائیں۔",parent=win)
+            except Exception as exc: messagebox.showerror("Wake Word",str(exc),parent=win)
+        def stop_wake():
+            self.advanced_features.stop_wake_word()
+            messagebox.showinfo("Wake Word","سننا بند کر دیا گیا۔",parent=win)
+        rows=[
+            ("91  Smart App Launcher — پروگرام کھولیں",launch),
+            ("92  Window Management — ونڈوز ٹائل کریں",lambda:arrange("tile")),
+            ("92  Window Management — ونڈوز کاسکیڈ کریں",lambda:arrange("cascade")),
+            ("93  Battery & Power Manager",battery),
+            ("94  Wi-Fi Manager — اسٹیٹس",wifi),
+            ("95  Voice Command History",history),
+            ("96  Smart Backup — منتخب فولڈر",backup),
+            ("97  Duplicate File Finder — صرف اسکین",duplicates),
+            ("98  System Health Monitor",health),
+            ("99  Permission & Security Guard — حساس کمانڈ پر تصدیق",lambda:messagebox.showinfo("Permission Guard","حساس کاموں کے لیے اجازت کی تصدیق استعمال کی جائے گی۔",parent=win)),
+            ("100 Automatic Recovery — ری ٹرائی سروس",lambda:messagebox.showinfo("Automatic Recovery","ناکام ٹاسک کو محدود 3 کوششوں تک دوبارہ چلانے کی سروس شامل ہے۔",parent=win)),
+        ]
+        for label,fn in rows:
+            ttk.Button(body,text=label,command=fn).pack(fill="x",pady=4)
+        voice=tk.LabelFrame(body,text="Owner Voice Identity / Wake Word",bg="#100b0e",fg="#f3d58d")
+        voice.pack(fill="x",pady=10)
+        ttk.Button(voice,text="اپنی آواز رجسٹر کریں (تین نمونے)",command=self.open_voice_repair_update).pack(fill="x",padx=8,pady=4)
+        ttk.Button(voice,text="Start: “Hello Jarvis”",command=wake).pack(fill="x",padx=8,pady=4)
+        ttk.Button(voice,text="Stop Wake Word",command=stop_wake).pack(fill="x",padx=8,pady=4)
+        tk.Label(win,text="نوٹ: آواز کی شناخت تجرباتی ہے؛ یہ ریکارڈنگ/AI voice clone کے خلاف مکمل تحفظ نہیں۔ حساس کاموں کے لیے الگ اجازت برقرار رہے گی۔",
+                 bg="#090608",fg="#d8c8b0",wraplength=700).pack(pady=8)
+        ttk.Button(win,text="Close",command=win.destroy).pack(pady=8)
+
     def listen_voice(self):
         if not sr:
             messagebox.showinfo("Voice","Voice recognition package missing. Reinstall using requirements.")
             return
         def worker():
             try:
+                if not self.advanced_features:
+                    raise RuntimeError("Voice authentication service دستیاب نہیں۔")
+                profile=self.advanced_features.voice_auth.path
+                if not profile.exists():
+                    self.after(0,lambda:messagebox.showwarning(
+                        "Owner Voice Setup","پہلے Voice / Repair / Update میں اپنی آواز کے تین نمونے رجسٹر کریں۔"))
+                    return
+                auth=self.advanced_features.voice_auth.verify()
+                if not auth.get("matched"):
+                    self.new_features.record_voice_command("[blocked: unrecognized speaker]",False,
+                                                           "speaker verification failed")
+                    self.after(0,lambda:self.status.set("Unknown speaker — ignored"))
+                    return
+                self.after(0,lambda:self.say("جی سر، JARVIS تیار ہے۔"))
                 recog=sr.Recognizer()
                 with sr.Microphone() as source:
                     self.after(0,lambda:self.status.set("Listening..."))
@@ -588,6 +697,7 @@ class JarvisApp(tk.Tk):
                         if text: break
                     except Exception as err: errors.append(str(err))
                 if not text: raise RuntimeError("آواز سمجھ نہیں آئی۔ دوبارہ بولیں یا ٹیکسٹ لکھیں۔")
+                self.new_features.record_voice_command(text,True,"owner voice matched")
                 self.after(0,lambda:(self.command.set(text),self.run_command()))
             except Exception as e:self.after(0,lambda:messagebox.showwarning("Voice input",str(e)))
             finally:self.after(0,lambda:self.status.set("Ready"))

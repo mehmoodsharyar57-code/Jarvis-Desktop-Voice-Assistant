@@ -1,5 +1,5 @@
 from __future__ import annotations
-import os, sys, json, time, shutil, socket, hashlib, zipfile, subprocess, platform, threading, urllib.request
+import os, sys, json, time, shutil, socket, hashlib, zipfile, subprocess, platform, threading, urllib.parse, urllib.request
 from pathlib import Path
 from datetime import datetime
 from system_ops import SystemOps
@@ -56,6 +56,20 @@ class JarvisEngine:
                 result=self.ops.battery_status()
             elif any(x in low for x in ["wifi status","wifi networks","وائی فائی","وائی فائی نیٹ ورک"]):
                 result=self.ops.wifi_status()
+            elif low in ["wifi off","turn wifi off","وائی فائی بند کرو"]:
+                self.pending=lambda:self._finish_permission(self.ops.set_wifi(False))
+                self.emit("confirm","کیا آپ JARVIS کو Wi-Fi بند کرنے کی اجازت دیتے ہیں؟")
+                result="Wi-Fi بند کرنے کے لیے اجازت درکار ہے۔"
+            elif low in ["wifi on","turn wifi on","وائی فائی آن کرو"]:
+                self.pending=lambda:self._finish_permission(self.ops.set_wifi(True))
+                self.emit("confirm","کیا آپ JARVIS کو Wi-Fi آن کرنے کی اجازت دیتے ہیں؟")
+                result="Wi-Fi آن کرنے کے لیے اجازت درکار ہے۔"
+            elif low in ["snap left","window left","ونڈو بائیں"]:
+                result=self.ops.window_action("left")
+            elif low in ["snap right","window right","ونڈو دائیں"]:
+                result=self.ops.window_action("right")
+            elif low in ["minimize all","show desktop","تمام ونڈوز چھوٹی کرو"]:
+                result=self.ops.window_action("desktop")
             elif any(x in low for x in ["open task manager","task manager","ٹاسک مینیجر"]):
                 result=self.ops.launch_app("taskmgr")
             elif any(x in low for x in ["open calculator","calculator","کیلکولیٹر"]):
@@ -86,7 +100,19 @@ class JarvisEngine:
     def open_target(self, target):
         p=Path(os.path.expandvars(os.path.expanduser(target.strip('" '))))
         if p.exists(): return self.open_path(str(p))
+        if Path(target).name == target:
+            roots=[Path.home()/"Desktop",Path.home()/"Documents",Path.home()/"Downloads"]
+            for root in roots:
+                if root.exists():
+                    try:
+                        match=next(root.rglob(target),None)
+                        if match and match.is_file(): return self.open_path(str(match))
+                    except (OSError,PermissionError): pass
         return self.ops.launch_app(target)
+
+    def _finish_permission(self, result):
+        self.emit("log",str(result))
+        self.say(str(result))
 
     def open_path(self, path):
         p=Path(path)

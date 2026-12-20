@@ -9,6 +9,7 @@ import urllib.request
 import platform
 import socket
 import json
+import re
 import queue
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
@@ -45,6 +46,16 @@ try:
     from self_development import SelfDevelopment
 except Exception:
     SelfDevelopment = None
+
+try:
+    from missing_features import MissingFeatureServices
+except Exception:
+    MissingFeatureServices = None
+
+try:
+    from autonomy_suite import AutonomySuite
+except Exception:
+    AutonomySuite = None
 
 try:
     from media_assistant import MediaAssistant
@@ -99,6 +110,12 @@ class JarvisApp(tk.Tk):
         self._build()
         self.advanced_features = AdvancedFeatureServices() if AdvancedFeatureServices else None
         self.new_features = JarvisNewFeatures(self.advanced_features.errors if self.advanced_features else None) if JarvisNewFeatures else None
+        self.missing_features = MissingFeatureServices(settings=self.settings) if MissingFeatureServices else None
+        self.autonomy = AutonomySuite(app=self) if AutonomySuite else None
+        if self.autonomy:
+            self.autonomy.start_backup_scheduler(notify=lambda msg:self.after(0,lambda:self.say(msg)))
+        if self.missing_features:
+            self.missing_features.start_scheduler(notify=lambda msg:self.after(0,lambda:self.say("یاد دہانی: "+msg)))
         self.background_browser = BackgroundBrowser() if BackgroundBrowser else None
         self.self_development = SelfDevelopment() if SelfDevelopment else None
         self.media_assistant = MediaAssistant() if MediaAssistant else None
@@ -1124,6 +1141,161 @@ class JarvisApp(tk.Tk):
         q=self.command.get().strip().lower()
         if not q:return
         self.log_line("YOU: "+q); self.command.set("")
+        # Additive commands for the 15 new services; legacy command routes remain below.
+        extra = getattr(self, "missing_features", None)
+        if extra:
+            try:
+                if q.startswith("remember ") or q.startswith("یاد رکھو "):
+                    raw=q.split(" ",1)[1]
+                    if " as " in raw: key,value=raw.split(" as ",1)
+                    elif " کو " in raw and " یاد " in raw:
+                        key,value=raw.split(" کو ",1); value=value.replace(" یاد رکھو","").strip()
+                    else: raise ValueError("استعمال: remember key as value")
+                    extra.remember(key,value); self.say("یہ بات Smart Memory میں محفوظ ہو گئی۔"); return
+                if q in ("recall memory","میری یادداشت دکھاؤ","یادداشت دکھاؤ"):
+                    self.say(json.dumps(extra.recall(),ensure_ascii=False) if extra.recall() else "Smart Memory خالی ہے۔"); return
+                if q.startswith("forget memory ") or q.startswith("یادداشت بھلاؤ "):
+                    key=q.split(" ",2)[-1]; self.say("یادداشت حذف کر دی گئی۔" if extra.forget(key) else "یہ یادداشت نہیں ملی۔"); return
+                if q.startswith("remind me in ") or q.startswith("مجھے یاد دلانا "):
+                    match=re.match(r"remind me in\s+(\d+)\s+(seconds?|minutes?|hours?)\s+(.+)",q)
+                    if not match: raise ValueError("استعمال: remind me in 10 minutes message")
+                    amount=int(match.group(1)); unit=match.group(2)
+                    seconds=amount*(3600 if unit.startswith("hour") else 60 if unit.startswith("minute") else 1)
+                    item=extra.schedule_reminder(match.group(3),seconds,notify=lambda msg:self.after(0,lambda:self.say("یاد دہانی: "+msg)))
+                    self.say("یاد دہانی محفوظ ہو گئی۔"); return
+                if q.startswith("search files ") or q.startswith("فائلوں میں تلاش "):
+                    term=q.split(" ",2)[-1]; hits=extra.search_files(term)
+                    self.say("فائل تلاش کے نتائج: "+json.dumps(hits[:10],ensure_ascii=False)); return
+                if q in ("offline mode","آف لائن موڈ","offline help"):
+                    self.say(extra.offline_answer("help")); return
+                if q in ("show jarvis errors","جاروِس کی غلطیاں دکھاؤ"):
+                    self.say(json.dumps(extra.recent_errors(),ensure_ascii=False)); return
+                if q in ("clipboard read","کلپ بورڈ پڑھو"):
+                    self.say(extra.clipboard_get(self)); return
+                if q.startswith("clipboard write ") or q.startswith("کلپ بورڈ میں لکھو "):
+                    extra.clipboard_set(self,q.split(" ",2)[-1]); self.say("کلپ بورڈ اپ ڈیٹ ہو گیا۔"); return
+                if q in ("start screen recording","اسکرین ریکارڈنگ شروع کرو"):
+                    output=Path.home()/"Videos"/("JARVIS_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".mp4")
+                    extra.start_screen_recording(output); self.say("اسکرین ریکارڈنگ شروع ہو گئی۔"); return
+                if q in ("stop screen recording","اسکرین ریکارڈنگ بند کرو"):
+                    self.say("ریکارڈنگ بند کر دی گئی۔" if extra.stop_screen_recording() else "اس وقت ریکارڈنگ جاری نہیں۔"); return
+                if q in ("list local plugins","پلگ ان فہرست دکھاؤ"):
+                    self.say("مقامی پلگ ان: "+", ".join(extra.plugin_catalog())); return
+                if q in ("check jarvis release","جاروِس کا نیا ورژن چیک کرو"):
+                    def check_release():
+                        try:
+                            result=extra.check_update()
+                            self.after(0,lambda:self.say("تازہ ریلیز: "+str(result.get("tag"))+" — "+str(result.get("url"))))
+                        except Exception as exc:
+                            extra.record_error("update-check",exc)
+                            self.after(0,lambda:self.say("اپ ڈیٹ چیک نہیں ہو سکا: "+str(exc)))
+                    extra.executor.submit(check_release); self.say("ریلیز چیک شروع کر دیا ہے۔"); return
+                if q in ("start wake word","ویک ورڈ شروع کرو"):
+                    extra.start_wake_word(lambda:self.after(0,lambda:self.say("جی سر، میں سن رہا ہوں۔")))
+                    self.say("Wake Word listener شروع کر دیا۔"); return
+            except Exception as exc:
+                extra.record_error("command-dispatch",exc)
+                self.say("اس فیچر میں مسئلہ آیا: "+str(exc)); return
+        # Extended browser, PC-control, backup and self-development commands.
+        suite=getattr(self,"autonomy",None)
+        browser=getattr(self,"background_browser",None)
+        if suite:
+            try:
+                if q.startswith("web open ") or q.startswith("بیک گراؤنڈ ویب سائٹ کھولو "):
+                    url=q.split(" ",2)[-1].strip()
+                    result=browser.open(url) if browser else None
+                    self.say("بیک گراؤنڈ براؤزر میں ویب سائٹ کھل گئی: "+str(result)); return
+                if q in ("web read","صفحے کا متن پڑھو") and browser:
+                    self.say(browser.read_text()); return
+                if q.startswith("web scroll ") and browser:
+                    direction=q.split(" ",2)[-1]; self.say(str(browser.scroll(direction))); return
+                if q in ("web back","پچھلا صفحہ") and browser:
+                    self.say(str(browser.back())); return
+                if q in ("web forward","اگلا صفحہ") and browser:
+                    self.say(str(browser.forward())); return
+                if q.startswith("web wait ") and browser:
+                    self.say(str(browser.wait(float(q.split()[-1])))); return
+                if q.startswith("web screenshot ") and browser:
+                    self.say("ویب سائٹ اسکرین شاٹ: "+browser.screenshot(q.split(" ",2)[-1])); return
+                if q in ("web close","بیک گراؤنڈ براؤزر بند کرو") and browser:
+                    browser.close(); self.say("بیک گراؤنڈ براؤزر بند کر دیا۔"); return
+                if q.startswith("web fill ") and browser:
+                    parts=q[len("web fill "):].split("|",1)
+                    if len(parts)!=2: raise ValueError("استعمال: web fill CSS-selector | value")
+                    browser.fill(parts[0].strip(),parts[1].strip()); self.say("فارم فیلڈ بھر دی گئی؛ فارم خودکار طور پر جمع نہیں کیا۔"); return
+                if q.startswith("web submit ") and browser:
+                    if not messagebox.askyesno("Website Form","کیا آپ منتخب فارم/بٹن جمع کرنا چاہتے ہیں؟"): return
+                    browser.submit(q[len("web submit "):].strip()); self.say("منتخب فارم بٹن پر کلک کر دیا۔"); return
+                if q.startswith("web key ") and browser:
+                    browser.keyboard(q.split(" ",2)[-1]); self.say("ویب کی بورڈ کمانڈ چلا دی۔"); return
+                if q.startswith("web type ") and browser:
+                    browser.type_text(q.split(" ",2)[-1]); self.say("ویب صفحے پر متن لکھ دیا۔"); return
+                if q.startswith("pc type ") or q.startswith("کمپیوٹر پر لکھو "):
+                    suite.type_computer_text(q.split(" ",2)[-1]); self.say("کمپیوٹر پر متن لکھ دیا۔"); return
+                if q.startswith("pc hotkey "):
+                    suite.keyboard_shortcut(*q.split()[2:]); self.say("کی بورڈ شارٹ کٹ چلا دیا۔"); return
+                if q.startswith("pc click"):
+                    parts=q.split()
+                    if len(parts)==3: suite.mouse_click(int(parts[1]),int(parts[2]))
+                    else: suite.mouse_click()
+                    self.say("ماؤس کلک مکمل۔"); return
+                if q.startswith("pc scroll "):
+                    suite.mouse_scroll(int(q.split()[-1])); self.say("ماؤس اسکرول مکمل۔"); return
+                if q in ("pc processes","چلتے پروگرام دکھاؤ"):
+                    rows=suite.running_programs()
+                    self.say(json.dumps(rows[:40],ensure_ascii=False)); return
+                if q in ("pc ocr","اسکرین کا متن پڑھو"):
+                    self.say(suite.read_screen_ocr() or "اسکرین پر قابلِ شناخت متن نہیں ملا۔"); return
+                if q.startswith("pc settings "):
+                    self.say("Windows Settings کھول رہا ہوں: "+suite.open_windows_settings(q.split()[-1])); return
+                if q.startswith("pc copy ") or q.startswith("pc move "):
+                    action,rest=q.split(" ",1); parts=rest[5:].split("|",1)
+                    if len(parts)!=2: raise ValueError("استعمال: pc copy source | destination")
+                    result=suite.copy_file(*[x.strip() for x in parts]) if action=="pc" and rest.startswith("copy ") else suite.move_file(*[x.strip() for x in parts])
+                    self.say("فائل آپریشن مکمل: "+result); return
+                if q.startswith("offline ai "):
+                    self.say(suite.ollama_chat(q[len("offline ai "):])); return
+                if q.startswith("backup folder "):
+                    sources=[x.strip() for x in q[len("backup folder "):].split("|") if x.strip()]
+                    result=suite.full_backup(sources)
+                    self.say("بیک اپ مکمل اور verification: "+json.dumps(result,ensure_ascii=False)); return
+                if q.startswith("backup schedule "):
+                    parts=q[len("backup schedule "):].split("|")
+                    if len(parts)<2: raise ValueError("استعمال: backup schedule seconds | folder1;folder2")
+                    result=suite.schedule_backup([x.strip() for x in parts[1].split(";") if x.strip()],int(parts[0]))
+                    self.say("مقررہ بیک اپ محفوظ: "+json.dumps(result,ensure_ascii=False)); return
+                if q.startswith("camera backup "):
+                    if not messagebox.askyesno("Camera Backup","کیا آپ ابھی کیمرہ استعمال کرنے اور ایک تصویر محفوظ کرنے کی اجازت دیتے ہیں؟"): return
+                    path=suite.camera_backup(q[len("camera backup "):].strip(),approved=True)
+                    self.say("کیمرہ بیک اپ محفوظ ہو گیا: "+path); return
+                if q.startswith("build exe "):
+                    entry=q[len("build exe "):].strip()
+                    if not messagebox.askyesno("Build Windows EXE","کیا آپ PyInstaller کے ذریعے Windows EXE بنانا چاہتے ہیں؟"): return
+                    result=suite.build_windows_exe(entry,approved=True); self.say("EXE build فولڈر: "+result); return
+                if q.startswith("build portable zip "):
+                    parts=q[len("build portable zip "):].split("|",1)
+                    if len(parts)!=2: raise ValueError("استعمال: build portable zip source-folder | output.zip")
+                    if not messagebox.askyesno("Portable ZIP","کیا آپ منتخب فولڈر کو Portable ZIP میں پیک کرنا چاہتے ہیں؟"): return
+                    result=suite.build_portable_zip(parts[0].strip(),parts[1].strip(),approved=True)
+                    self.say("Portable ZIP تیار: "+result); return
+                if q.startswith("appearance theme "):
+                    self.say(json.dumps(suite.set_appearance(theme=q[len("appearance theme "):]),ensure_ascii=False)); return
+                if q.startswith("appearance logo "):
+                    self.say(json.dumps(suite.set_appearance(logo=q[len("appearance logo "):]),ensure_ascii=False)); return
+                if q.startswith("appearance animation "):
+                    self.say(json.dumps(suite.set_appearance(animation=q[len("appearance animation "):]),ensure_ascii=False)); return
+                if q.startswith("JARVIS add feature ") or q.startswith("jarvis add feature ") or q.startswith("یہ فیچر جاروِس میں شامل کرو "):
+                    request=q.split(" ",3)[-1] if q.lower().startswith("jarvis add feature ") else q[len("یہ فیچر جاروِس میں شامل کرو "):]
+                    plan=suite.prepare_self_development(request)
+                    self.say("سیلف ڈویلپمنٹ نے درخواست اور موجودہ ماڈیولز محفوظ کر لیے ہیں۔ اب میں اس فیچر کا اردو میں پلان تیار کر رہا ہوں۔")
+                    self.ask_ai("You are JARVIS self-development engineer. User request: "+request+
+                        ". Inspect this module inventory: "+json.dumps(plan,ensure_ascii=False)+
+                        ". Explain exact missing capability, files to change, preserve every existing feature, tests, backup and rollback. Do not claim code was changed. Ask for explicit approval before applying any patch. Reply in Urdu script.")
+                    return
+            except Exception as exc:
+                if getattr(self,"missing_features",None): self.missing_features.record_error("autonomy-command",exc)
+                self.say("یہ کام مکمل نہیں ہو سکا: "+str(exc)); return
+
         # Text-command shortcuts: the same command box accepts typed commands.
         if any(x in q for x in ["download this video","download video","ویڈیو ڈاؤنلوڈ","اس ویڈیو کو ڈاؤنلوڈ"]):
             self.open_video_download(); return

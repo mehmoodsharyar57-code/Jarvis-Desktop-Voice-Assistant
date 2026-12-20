@@ -147,3 +147,71 @@ For a conceptual overview of building voice assistants in Python, you can refer 
 ---
 
 > *Some learning resources mentioned above are shared as part of an educational collaboration.*
+
+
+## 59 KING — 15 Additive Feature Services
+
+This branch adds a separate `Jarvis/missing_features.py` service module and command hooks while retaining the existing Jarvis modules and commands.
+
+| Feature | Implemented scope / limitation |
+|---|---|
+| Smart Memory | Explicit remember, recall and forget commands; local JSON storage |
+| Task Scheduler | Local one-shot reminders; saved reminders resume when the app starts |
+| Multi-tasking | Bounded background task executor exposed to other services |
+| Wake Word Detection | Opt-in microphone listener for the configured wake phrase; requires SpeechRecognition and a working microphone |
+| Offline Mode | Local date/time/help and local utilities; this is not an offline large language model |
+| Smart Error Detection | Structured local error log for the new services |
+| Auto Error Repair | Safe bounded retry and diagnostics only; no automatic destructive repair |
+| Voice Authentication | Uses the existing voice-authentication service when its profile is configured |
+| Clipboard Manager | Read/write clipboard commands |
+| Smart Notifications | Windows toast when the optional notification package is available |
+| Plugin Store | Lists local plugin modules; does not install or execute untrusted plugins |
+| AI Model Switching | Uses the existing AI Connections settings and persists provider/model selection |
+| Screen Recording | Start/stop MP4 capture; requires OpenCV, MSS and NumPy |
+| AI File Search | Local text-content search across selected common text formats; not semantic AI search |
+| Self-Update System | Checks the latest GitHub release and lists assets; does not silently download or install updates |
+
+Optional dependencies for screen recording and notifications are listed in `requirements-jarvis.txt`. Microphone, notification and screen-capture features depend on Windows permissions and installed devices/packages. Existing functions are not intentionally removed or replaced by this additive branch.
+
+
+## 59 KING autonomy and PC/browser feature additions
+
+The additive `Jarvis/autonomy_suite.py` module and browser helpers add the following command-driven services. They remain separate from the existing legacy modules.
+
+### Website / background browser
+- Open a user-supplied HTTP(S) URL in the headless Playwright browser.
+- Fill a selected field, type text, send keyboard shortcuts, read page text, scroll, navigate back/forward, wait, take a full-page screenshot, and close the session.
+- Form filling does not submit automatically. A separate explicit submit command asks for confirmation.
+
+### Whole-PC controls
+- Type text, send keyboard shortcuts, click and scroll using PyAutoGUI.
+- List running processes, read screen text using OCR, open selected Windows Settings pages, and copy/move explicitly selected files.
+- PyAutoGUI fail-safe remains enabled. OCR requires the separate Tesseract OCR application as well as the Python wrapper.
+
+### Personalization / local AI
+- Save theme, logo path, animation preference and custom appearance values in the user's AppData profile. These are saved preferences; full live restyling of every interface widget is not yet complete.
+- Optional offline local chat through a separately installed and running Ollama model; no local LLM is bundled.
+
+### Backup / recovery
+- Create ZIP backups with SHA-256 verification, schedule one-shot backups that run while JARVIS is open, and restore a verified archive into a new/empty destination.
+- Camera backup captures a still image only after an explicit confirmation.
+- Verified restore refuses to overwrite existing destination files. It is not yet a one-click replacement of the running application version.
+
+### Packaging / self-development
+- Optional PyInstaller EXE and portable ZIP helper commands require a confirmation prompt.
+- Self Development can accept a natural-language feature request, inventory source modules, save the request and ask the connected AI for a Urdu implementation plan. It does not silently rewrite its own source code or install an update without review and approval.
+- AI App Builder is currently a planning/scaffolding direction, not a complete visual app-generation studio.
+
+### Example command patterns
+- `web open https://example.com`
+- `web fill input[name="q"] | search words`
+- `web key Enter`, `web read`, `web scroll down`, `web close`
+- `pc type Hello`, `pc hotkey ctrl c`, `pc click`, `pc scroll -3`
+- `pc processes`, `pc ocr`, `pc settings display`
+- `pc copy C:\\source.txt | D:\\backup\\source.txt`
+- `offline ai Hello` (requires Ollama running locally)
+- `backup folder C:\\Users\\User\\Documents`
+- `backup schedule 3600 | C:\\Users\\User\\Documents;C:\\Users\\User\\Pictures`
+- `JARVIS add feature add a new calendar integration`
+
+Optional services depend on the installed Windows packages, hardware, permissions and external applications. These additions are not a claim that every feature has been runtime-tested on every Windows PC.

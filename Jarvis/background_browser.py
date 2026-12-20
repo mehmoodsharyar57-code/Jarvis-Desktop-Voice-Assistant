@@ -65,6 +65,39 @@ class BackgroundBrowser:
         self._require_page().locator(selector).first.click()
         return True
 
+    def keyboard(self, keys):
+        """Send a Playwright keyboard shortcut, e.g. Control+A or Enter."""
+        if not str(keys).strip():
+            raise ValueError("کی بورڈ کمانڈ خالی ہے۔")
+        self._require_page().keyboard.press(str(keys).strip())
+        return True
+
+    def type_text(self, text, selector=None):
+        page = self._require_page()
+        if selector:
+            page.locator(selector).first.fill(str(text))
+        else:
+            page.keyboard.type(str(text))
+        return True
+
+    def fill_form(self, fields):
+        """Fill a mapping of CSS selectors to values; never submits automatically."""
+        if not isinstance(fields, dict) or not fields:
+            raise ValueError("فارم فیلڈز کی selector/value فہرست درکار ہے۔")
+        page = self._require_page()
+        completed = []
+        for selector, value in fields.items():
+            page.locator(str(selector)).first.fill(str(value))
+            completed.append(str(selector))
+        return {"filled": completed, "submitted": False}
+
+    def submit(self, selector):
+        """Submit only the explicitly selected form/button."""
+        if not str(selector).strip():
+            raise ValueError("Submit بٹن کا selector درکار ہے۔")
+        self._require_page().locator(selector).first.click()
+        return True
+
     def fill(self, selector, value):
         if not str(selector).strip():
             raise ValueError("فارم فیلڈ کا CSS selector لکھیں۔")

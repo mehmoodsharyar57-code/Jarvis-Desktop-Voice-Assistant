@@ -1,0 +1,13 @@
+{
+  "provider": "Ollama Offline",
+  "ollama_url": "http://localhost:11434",
+  "ollama_model": "llama3.2",
+  "api_keys": {
+    "openai": "",
+    "gemini": "",
+    "groq": "",
+    "anthropic": "",
+    "custom": ""
+  },
+  "theme": "red"
+}

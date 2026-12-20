@@ -47,6 +47,11 @@ except Exception:
     SelfDevelopment = None
 
 try:
+    from missing_features import MissingFeatureServices
+except Exception:
+    MissingFeatureServices = None
+
+try:
     from media_assistant import MediaAssistant
 except Exception:
     MediaAssistant = None
@@ -99,6 +104,7 @@ class JarvisApp(tk.Tk):
         self._build()
         self.advanced_features = AdvancedFeatureServices() if AdvancedFeatureServices else None
         self.new_features = JarvisNewFeatures(self.advanced_features.errors if self.advanced_features else None) if JarvisNewFeatures else None
+        self.missing_features = MissingFeatureServices(settings=self.settings) if MissingFeatureServices else None
         self.background_browser = BackgroundBrowser() if BackgroundBrowser else None
         self.self_development = SelfDevelopment() if SelfDevelopment else None
         self.media_assistant = MediaAssistant() if MediaAssistant else None
@@ -1124,6 +1130,61 @@ class JarvisApp(tk.Tk):
         q=self.command.get().strip().lower()
         if not q:return
         self.log_line("YOU: "+q); self.command.set("")
+        # Additive commands for the 15 new services; legacy command routes remain below.
+        extra = getattr(self, "missing_features", None)
+        if extra:
+            try:
+                if q.startswith("remember ") or q.startswith("یاد رکھو "):
+                    raw=q.split(" ",1)[1]
+                    if " as " in raw: key,value=raw.split(" as ",1)
+                    elif " کو " in raw and " یاد " in raw:
+                        key,value=raw.split(" کو ",1); value=value.replace(" یاد رکھو","").strip()
+                    else: raise ValueError("استعمال: remember key as value")
+                    extra.remember(key,value); self.say("یہ بات Smart Memory میں محفوظ ہو گئی۔"); return
+                if q in ("recall memory","میری یادداشت دکھاؤ","یادداشت دکھاؤ"):
+                    self.say(json.dumps(extra.recall(),ensure_ascii=False) if extra.recall() else "Smart Memory خالی ہے۔"); return
+                if q.startswith("forget memory ") or q.startswith("یادداشت بھلاؤ "):
+                    key=q.split(" ",2)[-1]; self.say("یادداشت حذف کر دی گئی۔" if extra.forget(key) else "یہ یادداشت نہیں ملی۔"); return
+                if q.startswith("remind me in ") or q.startswith("مجھے یاد دلانا "):
+                    match=re.match(r"remind me in\s+(\d+)\s+(seconds?|minutes?|hours?)\s+(.+)",q)
+                    if not match: raise ValueError("استعمال: remind me in 10 minutes message")
+                    amount=int(match.group(1)); unit=match.group(2)
+                    seconds=amount*(3600 if unit.startswith("hour") else 60 if unit.startswith("minute") else 1)
+                    item=extra.schedule_reminder(match.group(3),seconds,notify=lambda msg:self.after(0,lambda:self.say("یاد دہانی: "+msg)))
+                    self.say("یاد دہانی محفوظ ہو گئی۔"); return
+                if q.startswith("search files ") or q.startswith("فائلوں میں تلاش "):
+                    term=q.split(" ",2)[-1]; hits=extra.search_files(term)
+                    self.say("فائل تلاش کے نتائج: "+json.dumps(hits[:10],ensure_ascii=False)); return
+                if q in ("offline mode","آف لائن موڈ","offline help"):
+                    self.say(extra.offline_answer("help")); return
+                if q in ("show jarvis errors","جاروِس کی غلطیاں دکھاؤ"):
+                    self.say(json.dumps(extra.recent_errors(),ensure_ascii=False)); return
+                if q in ("clipboard read","کلپ بورڈ پڑھو"):
+                    self.say(extra.clipboard_get(self)); return
+                if q.startswith("clipboard write ") or q.startswith("کلپ بورڈ میں لکھو "):
+                    extra.clipboard_set(self,q.split(" ",2)[-1]); self.say("کلپ بورڈ اپ ڈیٹ ہو گیا۔"); return
+                if q in ("start screen recording","اسکرین ریکارڈنگ شروع کرو"):
+                    output=Path.home()/"Videos"/("JARVIS_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".mp4")
+                    extra.start_screen_recording(output); self.say("اسکرین ریکارڈنگ شروع ہو گئی۔"); return
+                if q in ("stop screen recording","اسکرین ریکارڈنگ بند کرو"):
+                    self.say("ریکارڈنگ بند کر دی گئی۔" if extra.stop_screen_recording() else "اس وقت ریکارڈنگ جاری نہیں۔"); return
+                if q in ("list local plugins","پلگ ان فہرست دکھاؤ"):
+                    self.say("مقامی پلگ ان: "+", ".join(extra.plugin_catalog())); return
+                if q in ("check jarvis release","جاروِس کا نیا ورژن چیک کرو"):
+                    def check_release():
+                        try:
+                            result=extra.check_update()
+                            self.after(0,lambda:self.say("تازہ ریلیز: "+str(result.get("tag"))+" — "+str(result.get("url"))))
+                        except Exception as exc:
+                            extra.record_error("update-check",exc)
+                            self.after(0,lambda:self.say("اپ ڈیٹ چیک نہیں ہو سکا: "+str(exc)))
+                    extra.executor.submit(check_release); self.say("ریلیز چیک شروع کر دیا ہے۔"); return
+                if q in ("start wake word","ویک ورڈ شروع کرو"):
+                    extra.start_wake_word(lambda:self.after(0,lambda:self.say("جی سر، میں سن رہا ہوں۔")))
+                    self.say("Wake Word listener شروع کر دیا۔"); return
+            except Exception as exc:
+                extra.record_error("command-dispatch",exc)
+                self.say("اس فیچر میں مسئلہ آیا: "+str(exc)); return
         # Text-command shortcuts: the same command box accepts typed commands.
         if any(x in q for x in ["download this video","download video","ویڈیو ڈاؤنلوڈ","اس ویڈیو کو ڈاؤنلوڈ"]):
             self.open_video_download(); return

@@ -139,13 +139,17 @@ class JarvisDesktop(tk.Tk):
         win=tk.Toplevel(self); win.title("JARVIS Settings / AI Model"); win.configure(bg=PANEL); win.geometry("560x430")
         cfg=self.engine.get_settings()
         fields={}
-        for label,key in [("AI Provider","provider"),("Model","model"),("API Base URL","base_url"),("API Key","api_key"),("Voice language (en-US / ur-PK / pa-IN)","voice_language")]:
+        for label,key in [("AI Provider (OpenAI-compatible / Gemini)","provider"),("Model","model"),("API Base URL","base_url"),("API Key","api_key"),("Voice language (en-US / ur-PK / pa-IN)","voice_language")]:
             tk.Label(win,text=label,bg=PANEL,fg=GOLD).pack(anchor="w",padx=18,pady=(10,2))
             var=tk.StringVar(value=cfg.get(key,""))
             ent=ttk.Entry(win,textvariable=var,show="*" if key=="api_key" else None)
             ent.pack(fill="x",padx=18); fields[key]=var
+        offline=tk.BooleanVar(value=bool(cfg.get("offline_mode",False)))
+        tk.Checkbutton(win,text="Offline mode (local commands only)",variable=offline,bg=PANEL,fg="white",selectcolor="#0b1422",activebackground=PANEL).pack(anchor="w",padx=18,pady=10)
         def save():
-            self.engine.save_settings({k:v.get().strip() for k,v in fields.items()})
+            values={k:v.get().strip() for k,v in fields.items()}
+            values["offline_mode"]=offline.get()
+            self.engine.save_settings(values)
             messagebox.showinfo("Settings","Settings saved locally.")
             win.destroy()
         ttk.Button(win,text="SAVE SETTINGS",command=save).pack(pady=18)

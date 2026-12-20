@@ -18,12 +18,19 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r sheharyar_59king/requirements.txt
-      - name: Build portable executable folder
+      - name: Build Windows app
         run: |
           pyinstaller --noconfirm --clean --windowed --name SHEHARYAR-JARVIS-AI-59-KING sheharyar_59king/app.py
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build Windows installer
+        run: |
+          iscc sheharyar_59king/installer.iss
       - name: Package portable ZIP
         run: Compress-Archive -Path dist/SHEHARYAR-JARVIS-AI-59-KING -DestinationPath SHEHARYAR-JARVIS-AI-59-KING-Portable.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: SHEHARYAR-JARVIS-AI-59-KING-Portable
-          path: SHEHARYAR-JARVIS-AI-59-KING-Portable.zip
+          name: SHEHARYAR-JARVIS-AI-59-KING-Windows-Files
+          path: |
+            SHEHARYAR-JARVIS-AI-59-KING-Portable.zip
+            dist/SHEHARYAR-JARVIS-AI-59-KING-Setup.exe

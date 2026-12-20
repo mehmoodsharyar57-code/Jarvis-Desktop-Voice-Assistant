@@ -1,16 +1,9 @@
-name: Build SHEHARYAR JARVIS AI Windows Installer
+name: Build SHEHARYAR JARVIS AI Windows Packages
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'Jarvis/jarvis_ai.py'
-      - 'Jarvis/missing_features.py'
-      - 'Jarvis/autonomy_suite.py'
-      - 'Jarvis/advanced_control_center.py'
-      - 'Jarvis/advanced_features.py'
-      - 'Jarvis/background_browser.py'
-      - 'Jarvis/self_development.py'
-      - 'Jarvis/media_assistant.py'
+      - 'Jarvis/**'
       - 'requirements-jarvis.txt'
       - '.github/workflows/build-jarvis-ai.yml'
 permissions:
@@ -23,42 +16,64 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install dependencies
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-jarvis.txt
       - name: Validate Python syntax
-        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/autonomy_suite.py Jarvis/missing_features.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py Jarvis/jarvis_new_features.py Jarvis/background_browser.py Jarvis/self_development.py Jarvis/media_assistant.py
-      - name: Build standalone EXE
+        run: python -m compileall -q Jarvis
+      - name: Build standalone application
         run: pyinstaller --noconfirm --clean --windowed --onefile --collect-all playwright --collect-all yt_dlp --name "SHEHARYAR-JARVIS-AI-59-KING" Jarvis/jarvis_ai.py
-      - name: Package Windows ZIP
+      - name: Create portable ZIP
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force release/JARVIS-59-KING | Out-Null
-          Copy-Item dist/SHEHARYAR-JARVIS-AI-59-KING.exe release/JARVIS-59-KING/
+          New-Item -ItemType Directory -Force release/portable | Out-Null
+          Copy-Item dist/SHEHARYAR-JARVIS-AI-59-KING.exe release/portable/
           @"
-          SHEHARYAR JARVIS AI — 59 KING Edition
-          -------------------------------------
+          SHEHARYAR JARVIS AI — 59 KING Edition (Portable)
           Run SHEHARYAR-JARVIS-AI-59-KING.exe on Windows 10/11.
-          Features: voice input, speech output, mouse and keyboard commands,
-          ChatGPT/OpenAI, Google Gemini, custom AI providers, universal app/website connector,
-          AI Code Lab and review-first Self Development, background website automation (form fill, keyboard, page text, scrolling, navigation and screenshots), PC control (OCR, processes, keyboard/mouse, Windows settings and file operations), local Ollama AI, appearance preferences, verified ZIP backups and scheduled backups, optional camera snapshots with consent, EXE and portable ZIP packaging, additive Advanced Control Center, file and folder tools, plugin manager, settings/plugin backup and restore, release download with optional SHA-256 verification, and permission-based screen capture.
-          Open AI / Plugins in the app to enter your own provider and API key.
-          API keys are stored locally in your Windows user profile.
-          AI providers require internet access and may charge for API usage.
-          Background website automation uses installed Google Chrome or Playwright Chromium; it runs headlessly and may require Playwright browser installation.
-          Self Development scans source modules and prepares upgrade plans; code changes require review and approval.
-          Mouse/keyboard automation uses PyAutoGUI fail-safe: move the mouse
-          to the top-left corner to interrupt automation.
-          "@ | Set-Content -Encoding UTF8 release/JARVIS-59-KING/README.txt
-          Compress-Archive -Path release/JARVIS-59-KING/* -DestinationPath release/SHEHARYAR-JARVIS-AI-59-KING-Windows.zip -Force
-      - name: Upload Windows ZIP package
+          First launch may take longer while the one-file application extracts.
+          Optional features may require Chrome/Playwright Chromium, Tesseract OCR,
+          a camera, or a local Ollama installation. Online AI providers may charge.
+          "@ | Set-Content -Encoding UTF8 release/portable/README.txt
+          Compress-Archive -Path release/portable/* -DestinationPath release/SHEHARYAR-JARVIS-AI-59-KING-Portable.zip -Force
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Create installer definition
+        shell: pwsh
+        run: |
+          @'
+          [Setup]
+          AppId={{A59D8F13-59A1-4B9C-8F59-59KING000000}
+          AppName=SHEHARYAR JARVIS AI - 59 KING Edition
+          AppVersion=1.0.0
+          AppPublisher=59 KING
+          DefaultDirName={autopf}\SHEHARYAR JARVIS AI 59 KING
+          DefaultGroupName=SHEHARYAR JARVIS AI - 59 KING Edition
+          OutputDir=release
+          OutputBaseFilename=SHEHARYAR-JARVIS-AI-59-KING-Setup
+          SetupIconFile=
+          Compression=lzma2
+          SolidCompression=yes
+          WizardStyle=modern
+          ArchitecturesInstallIn64BitMode=x64
+          [Files]
+          Source: "dist\SHEHARYAR-JARVIS-AI-59-KING.exe"; DestDir: "{app}"; Flags: ignoreversion
+          [Icons]
+          Name: "{group}\SHEHARYAR JARVIS AI - 59 KING Edition"; Filename: "{app}\SHEHARYAR-JARVIS-AI-59-KING.exe"
+          Name: "{autodesktop}\SHEHARYAR JARVIS AI - 59 KING Edition"; Filename: "{app}\SHEHARYAR-JARVIS-AI-59-KING.exe"
+          [Run]
+          Filename: "{app}\SHEHARYAR-JARVIS-AI-59-KING.exe"; Description: "Launch JARVIS"; Flags: postinstall nowait skipifsilent
+          '@ | Set-Content -Encoding UTF8 installer.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+      - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: SHEHARYAR-JARVIS-AI-Windows-ZIP
-          path: release/SHEHARYAR-JARVIS-AI-59-KING-Windows.zip
-      - name: Upload standalone Windows EXE
+          name: SHEHARYAR-JARVIS-AI-59-KING-Installer
+          path: release/SHEHARYAR-JARVIS-AI-59-KING-Setup.exe
+      - name: Upload portable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: SHEHARYAR-JARVIS-AI-59-KING-EXE
-          path: dist/SHEHARYAR-JARVIS-AI-59-KING.exe
+          name: SHEHARYAR-JARVIS-AI-59-KING-Portable
+          path: release/SHEHARYAR-JARVIS-AI-59-KING-Portable.zip

@@ -6,7 +6,9 @@ on:
       - 'Jarvis/jarvis_ai.py'
       - 'Jarvis/advanced_control_center.py'
       - 'Jarvis/advanced_features.py'
-      - 'Jarvis/jarvis_new_features.py'
+      - 'Jarvis/jarvis_new_features.py Jarvis/background_browser.py Jarvis/self_development.py'
+      - 'Jarvis/background_browser.py'
+      - 'Jarvis/self_development.py'
       - 'requirements-jarvis.txt'
       - '.github/workflows/build-jarvis-ai.yml'
 permissions:

@@ -147,3 +147,28 @@ For a conceptual overview of building voice assistants in Python, you can refer 
 ---
 
 > *Some learning resources mentioned above are shared as part of an educational collaboration.*
+
+
+## 59 KING — 15 Additive Feature Services
+
+This branch adds a separate `Jarvis/missing_features.py` service module and command hooks while retaining the existing Jarvis modules and commands.
+
+| Feature | Implemented scope / limitation |
+|---|---|
+| Smart Memory | Explicit remember, recall and forget commands; local JSON storage |
+| Task Scheduler | Local one-shot reminders; saved reminders resume when the app starts |
+| Multi-tasking | Bounded background task executor exposed to other services |
+| Wake Word Detection | Opt-in microphone listener for the configured wake phrase; requires SpeechRecognition and a working microphone |
+| Offline Mode | Local date/time/help and local utilities; this is not an offline large language model |
+| Smart Error Detection | Structured local error log for the new services |
+| Auto Error Repair | Safe bounded retry and diagnostics only; no automatic destructive repair |
+| Voice Authentication | Uses the existing voice-authentication service when its profile is configured |
+| Clipboard Manager | Read/write clipboard commands |
+| Smart Notifications | Windows toast when the optional notification package is available |
+| Plugin Store | Lists local plugin modules; does not install or execute untrusted plugins |
+| AI Model Switching | Uses the existing AI Connections settings and persists provider/model selection |
+| Screen Recording | Start/stop MP4 capture; requires OpenCV, MSS and NumPy |
+| AI File Search | Local text-content search across selected common text formats; not semantic AI search |
+| Self-Update System | Checks the latest GitHub release and lists assets; does not silently download or install updates |
+
+Optional dependencies for screen recording and notifications are listed in `requirements-jarvis.txt`. Microphone, notification and screen-capture features depend on Windows permissions and installed devices/packages. Existing functions are not intentionally removed or replaced by this additive branch.

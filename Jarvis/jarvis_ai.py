@@ -46,6 +46,11 @@ try:
 except Exception:
     SelfDevelopment = None
 
+try:
+    from media_assistant import MediaAssistant
+except Exception:
+    MediaAssistant = None
+
 APP = "SHEHARYAR JARVIS AI — 59 KING Edition"
 BLUE = "#8b1e1e"  # armor red
 BG = "#101316"   # graphite
@@ -96,6 +101,7 @@ class JarvisApp(tk.Tk):
         self.new_features = JarvisNewFeatures(self.advanced_features.errors if self.advanced_features else None) if JarvisNewFeatures else None
         self.background_browser = BackgroundBrowser() if BackgroundBrowser else None
         self.self_development = SelfDevelopment() if SelfDevelopment else None
+        self.media_assistant = MediaAssistant() if MediaAssistant else None
         self.say("السلام علیکم! جاروِس تیار ہے۔ آپ اردو یا انگریزی میں حکم دے سکتے ہیں۔")
         self.after(1500, self.refresh_health)
 
@@ -669,6 +675,8 @@ class JarvisApp(tk.Tk):
             ttk.Button(body,text=label,command=fn).pack(fill="x",pady=4)
         ttk.Button(body,text="101  Self Development & Auto Upgrade — کوڈ اسکین اور نیا فیچر پلان",command=self.open_self_development).pack(fill="x",pady=4)
         ttk.Button(body,text="102  Background Website Automation — بیک گراؤنڈ ویب سائٹ کنٹرول",command=self.open_background_website).pack(fill="x",pady=4)
+        ttk.Button(body,text="103  YouTube Search & Playback — ویڈیو/گانا چلائیں",command=self.open_youtube_playback).pack(fill="x",pady=4)
+        ttk.Button(body,text="104  Video Download Assistant — کوالٹی منتخب کریں",command=self.open_video_download).pack(fill="x",pady=4)
         voice=tk.LabelFrame(body,text="Owner Voice Identity / Wake Word",bg="#100b0e",fg="#f3d58d")
         voice.pack(fill="x",pady=10)
         ttk.Button(voice,text="اپنی آواز رجسٹر کریں (تین نمونے)",command=self.open_voice_repair_update).pack(fill="x",padx=8,pady=4)
@@ -1073,11 +1081,58 @@ class JarvisApp(tk.Tk):
         tk.Label(win,text="جاروِس موجودہ فائلیں خودکار طور پر تبدیل یا حذف نہیں کرے گا؛ تبدیلی سے پہلے بیک اپ، ٹیسٹ اور آپ کی منظوری ضروری ہے۔",
                  wraplength=610).pack(padx=12,pady=4)
 
+    def open_youtube_playback(self):
+        if not self.media_assistant:
+            messagebox.showerror("YouTube", "Media Assistant ماڈیول دستیاب نہیں۔")
+            return
+        query=simpledialog.askstring("103 — YouTube Playback",
+            "گانے یا ویڈیو کا نام بتائیں، مثال: Atif Aslam song:",parent=self)
+        if not query:return
+        try:
+            url=self.media_assistant.play_youtube(query)
+            self.say("یوٹیوب پر آپ کی ویڈیو تلاش کر رہا ہوں۔")
+            self.log_line("JARVIS: YouTube search opened: "+url)
+        except Exception as exc:
+            messagebox.showerror("YouTube",str(exc),parent=self)
+
+    def open_video_download(self):
+        if not self.media_assistant:
+            messagebox.showerror("Video Download", "Media Assistant ماڈیول دستیاب نہیں۔")
+            return
+        url=simpledialog.askstring("104 — Video Download",
+            "ویڈیو کا براہِ راست لنک دیں۔ YouTube لنکس کے لیے YouTube کی اپنی Download سہولت استعمال کریں:",parent=self)
+        if not url:return
+        win=tk.Toplevel(self);win.title("Choose Video Quality");win.geometry("390x220")
+        win.configure(bg="#090608")
+        tk.Label(win,text="ویڈیو کی کوالٹی منتخب کریں",bg="#090608",fg="#f3d58d",
+                 font=("Segoe UI",13,"bold")).pack(pady=16)
+        quality=tk.StringVar(value="1080")
+        ttk.Combobox(win,textvariable=quality,state="readonly",
+                     values=["360","420","480","720","1080","1440","2160"]).pack(pady=8)
+        def start():
+            try:
+                result=self.media_assistant.download_authorized_video(url,int(quality.get()))
+                messagebox.showinfo("Download Complete",
+                    f"{result['title']}\nکوالٹی: {result.get('height') or quality.get()}p\nفولڈر: {result['folder']}",parent=win)
+                self.say("ویڈیو ڈاؤنلوڈ مکمل ہو گیا۔")
+                win.destroy()
+            except Exception as exc:
+                messagebox.showwarning("Download محدود ہے",str(exc),parent=win)
+        ttk.Button(win,text="Start Download",command=start).pack(pady=12)
+
     def run_command(self):
         q=self.command.get().strip().lower()
         if not q:return
         self.log_line("YOU: "+q); self.command.set("")
         # Text-command shortcuts: the same command box accepts typed commands.
+        if any(x in q for x in ["download this video","download video","ویڈیو ڈاؤنلوڈ","اس ویڈیو کو ڈاؤنلوڈ"]):
+            self.open_video_download(); return
+        if any(x in q for x in ["play on youtube","play youtube","یوٹیوب پر چلاؤ","یوٹیوب پر چلا دو","گانا چلاؤ","ویڈیو چلاؤ"]):
+            term=q
+            for token in ["play on youtube","play youtube","یوٹیوب پر چلاؤ","یوٹیوب پر چلا دو","گانا چلاؤ","ویڈیو چلاؤ","کروم کھولو","کروم اوپن کرو"]:
+                term=term.replace(token,"")
+            self.open_youtube_playback() if not term.strip() else self.media_assistant.play_youtube(term.strip())
+            return
         if any(x in q for x in ["open downloads","downloads folder","ڈاؤنلوڈ فولڈر کھولو"]):
             target=Path.home()/"Downloads"
             target.mkdir(parents=True,exist_ok=True)

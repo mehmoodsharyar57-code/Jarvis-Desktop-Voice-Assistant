@@ -6,7 +6,6 @@ on:
       - 'Jarvis/jarvis_ai.py'
       - 'Jarvis/advanced_control_center.py'
       - 'Jarvis/advanced_features.py'
-      - 'Jarvis/jarvis_new_features.py Jarvis/background_browser.py Jarvis/self_development.py'
       - 'Jarvis/background_browser.py'
       - 'Jarvis/self_development.py'
       - 'requirements-jarvis.txt'
@@ -26,7 +25,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-jarvis.txt
       - name: Validate Python syntax
-        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py Jarvis/jarvis_new_features.py
+        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py Jarvis/jarvis_new_features.py Jarvis/background_browser.py Jarvis/self_development.py
       - name: Build standalone EXE
         run: pyinstaller --noconfirm --clean --windowed --onefile --name "SHEHARYAR-JARVIS-AI-59-KING" Jarvis/jarvis_ai.py
       - name: Package Windows ZIP
@@ -44,6 +43,8 @@ jobs:
           Open AI / Plugins in the app to enter your own provider and API key.
           API keys are stored locally in your Windows user profile.
           AI providers require internet access and may charge for API usage.
+          Background website automation uses installed Google Chrome or Playwright Chromium; it runs headlessly and may require Playwright browser installation.
+          Self Development scans source modules and prepares upgrade plans; code changes require review and approval.
           Mouse/keyboard automation uses PyAutoGUI fail-safe: move the mouse
           to the top-left corner to interrupt automation.
           "@ | Set-Content -Encoding UTF8 release/JARVIS-59-KING/README.txt

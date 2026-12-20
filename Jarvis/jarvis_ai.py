@@ -112,6 +112,8 @@ class JarvisApp(tk.Tk):
         self.new_features = JarvisNewFeatures(self.advanced_features.errors if self.advanced_features else None) if JarvisNewFeatures else None
         self.missing_features = MissingFeatureServices(settings=self.settings) if MissingFeatureServices else None
         self.autonomy = AutonomySuite(app=self) if AutonomySuite else None
+        if self.autonomy:
+            self.autonomy.start_backup_scheduler(notify=lambda msg:self.after(0,lambda:self.say(msg)))
         if self.missing_features:
             self.missing_features.start_scheduler(notify=lambda msg:self.after(0,lambda:self.say("یاد دہانی: "+msg)))
         self.background_browser = BackgroundBrowser() if BackgroundBrowser else None
@@ -1217,6 +1219,13 @@ class JarvisApp(tk.Tk):
                     self.say("ویب سائٹ اسکرین شاٹ: "+browser.screenshot(q.split(" ",2)[-1])); return
                 if q in ("web close","بیک گراؤنڈ براؤزر بند کرو") and browser:
                     browser.close(); self.say("بیک گراؤنڈ براؤزر بند کر دیا۔"); return
+                if q.startswith("web fill ") and browser:
+                    parts=q[len("web fill "):].split("|",1)
+                    if len(parts)!=2: raise ValueError("استعمال: web fill CSS-selector | value")
+                    browser.fill(parts[0].strip(),parts[1].strip()); self.say("فارم فیلڈ بھر دی گئی؛ فارم خودکار طور پر جمع نہیں کیا۔"); return
+                if q.startswith("web submit ") and browser:
+                    if not messagebox.askyesno("Website Form","کیا آپ منتخب فارم/بٹن جمع کرنا چاہتے ہیں؟"): return
+                    browser.submit(q[len("web submit "):].strip()); self.say("منتخب فارم بٹن پر کلک کر دیا۔"); return
                 if q.startswith("web key ") and browser:
                     browser.keyboard(q.split(" ",2)[-1]); self.say("ویب کی بورڈ کمانڈ چلا دی۔"); return
                 if q.startswith("web type ") and browser:
@@ -1259,6 +1268,16 @@ class JarvisApp(tk.Tk):
                     if not messagebox.askyesno("Camera Backup","کیا آپ ابھی کیمرہ استعمال کرنے اور ایک تصویر محفوظ کرنے کی اجازت دیتے ہیں؟"): return
                     path=suite.camera_backup(q[len("camera backup "):].strip(),approved=True)
                     self.say("کیمرہ بیک اپ محفوظ ہو گیا: "+path); return
+                if q.startswith("build exe "):
+                    entry=q[len("build exe "):].strip()
+                    if not messagebox.askyesno("Build Windows EXE","کیا آپ PyInstaller کے ذریعے Windows EXE بنانا چاہتے ہیں؟"): return
+                    result=suite.build_windows_exe(entry,approved=True); self.say("EXE build فولڈر: "+result); return
+                if q.startswith("build portable zip "):
+                    parts=q[len("build portable zip "):].split("|",1)
+                    if len(parts)!=2: raise ValueError("استعمال: build portable zip source-folder | output.zip")
+                    if not messagebox.askyesno("Portable ZIP","کیا آپ منتخب فولڈر کو Portable ZIP میں پیک کرنا چاہتے ہیں؟"): return
+                    result=suite.build_portable_zip(parts[0].strip(),parts[1].strip(),approved=True)
+                    self.say("Portable ZIP تیار: "+result); return
                 if q.startswith("appearance theme "):
                     self.say(json.dumps(suite.set_appearance(theme=q[len("appearance theme "):]),ensure_ascii=False)); return
                 if q.startswith("appearance logo "):

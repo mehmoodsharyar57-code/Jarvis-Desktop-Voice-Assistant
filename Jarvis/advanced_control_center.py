@@ -6,7 +6,7 @@ from pathlib import Path
 from datetime import datetime
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
-
+\ntry:\n    from self_development import SelfDevelopmentWindow\nexcept Exception:\n    SelfDevelopmentWindow = None\n
 REPO_API = "https://api.github.com/repos/mehmoodsharyar57-code/Jarvis-Desktop-Voice-Assistant"
 APP_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / "SheharyarJarvis"
 ADDON_DIR = APP_DIR / "Addons"
@@ -175,18 +175,16 @@ class AdvancedControlCenter:
         p=self.maint_tab
         tk.Label(p,text="کوڈ اپ گریڈ، اپ ڈیٹ اور بیک اپ — تمام تبدیلیاں آپ کی اجازت سے۔",
                  bg="#100b0e",fg="#f2bd55",wraplength=760).pack(pady=12)
-        self._btn(p,"Ask Connected AI to Plan a Self-Upgrade",self.ai_self_upgrade)
-        self._btn(p,"Create an AI code-improvement request",self.code_upgrade_request)
+        self._btn(p,"Open Safe Self-Development Engine",self.open_self_development)\n        self._btn(p,"Ask Connected AI to Plan a Self-Upgrade",self.ai_self_upgrade)\n        self._btn(p,"Create an AI code-improvement request",self.code_upgrade_request)
         self._btn(p,"Full backup before code changes",self.backup_full_project)
         self._btn(p,"Back up Jarvis settings and plugin data",self.backup_data)
         self._btn(p,"Full backup: user data + project source",self.backup_full_project)
         self._btn(p,"Restore settings / plugin backup",self.restore_data)
         self._btn(p,"Check and download latest Windows release",self.download_update)
-        tk.Label(p,text="نوٹ: Code Lab تبدیلی کی تجویز محفوظ کرتا ہے؛ خودکار source-code editing ابھی فعال نہیں۔",
+        tk.Label(p,text="محفوظ Self Development: کوڈ تجزیہ، بیک اپ، منظور شدہ پیچ اور rollback۔",
                  bg="#100b0e",fg="#e9dfcf",wraplength=760).pack(pady=14)
 
-    def ai_self_upgrade(self):
-        req=simpledialog.askstring(
+    def open_self_development(self):\n        if SelfDevelopmentWindow is None:\n            messagebox.showerror("Self Development", "Self-development module load نہیں ہو سکا۔", parent=self.win)\n            return\n        SelfDevelopmentWindow(self.app)\n\n    def ai_self_upgrade(self):\n        req=simpledialog.askstring(
             "59 KING AI Self-Upgrade",
             "کیا چیز اپ گریڈ کرنی ہے؟ مثال: نئی زبان، نیا فیچر، تھیم یا بگ فکس:",
             parent=self.win

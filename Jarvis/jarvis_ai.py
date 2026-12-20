@@ -105,6 +105,8 @@ class JarvisApp(tk.Tk):
         self.advanced_features = AdvancedFeatureServices() if AdvancedFeatureServices else None
         self.new_features = JarvisNewFeatures(self.advanced_features.errors if self.advanced_features else None) if JarvisNewFeatures else None
         self.missing_features = MissingFeatureServices(settings=self.settings) if MissingFeatureServices else None
+        if self.missing_features:
+            self.missing_features.start_scheduler(notify=lambda msg:self.after(0,lambda:self.say("یاد دہانی: "+msg)))
         self.background_browser = BackgroundBrowser() if BackgroundBrowser else None
         self.self_development = SelfDevelopment() if SelfDevelopment else None
         self.media_assistant = MediaAssistant() if MediaAssistant else None

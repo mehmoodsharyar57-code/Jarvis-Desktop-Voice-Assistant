@@ -10,6 +10,11 @@ try:
 except Exception:
     SelfDevelopmentWindow = None
 
+try:
+    from pc_control import PCControlWindow
+except Exception:
+    PCControlWindow = None
+
 REPO_API = "https://api.github.com/repos/mehmoodsharyar57-code/Jarvis-Desktop-Voice-Assistant"
 APP_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / "SheharyarJarvis"
 ADDON_DIR = APP_DIR / "Addons"
@@ -48,6 +53,7 @@ class AdvancedControlCenter:
         self._btn(p,"Move a file (asks before moving)",self.move_file)
         self._btn(p,"Open a file or application (asks first)",self.open_item)
         self._btn(p,"Open a folder",self.open_folder)
+        self._btn(p,"FULL PC CONTROL — voice/text command panel",self.open_pc_control)
 
     def open_folder(self):
         folder=filedialog.askdirectory(title="Choose folder to open")
@@ -102,6 +108,13 @@ class AdvancedControlCenter:
         if messagebox.askyesno("Permission","کیا یہ فائل / پروگرام کھولنا ہے؟\\n"+path,parent=self.win):
             if sys.platform=="win32":os.startfile(path)
             else:subprocess.Popen([path])
+
+
+    def open_pc_control(self):
+        if PCControlWindow is None:
+            messagebox.showerror("Full PC Control", "PC control module load نہیں ہو سکا۔", parent=self.win)
+            return
+        PCControlWindow(self.app)
 
     def _load_plugins(self):
         try:return json.loads(PLUGIN_FILE.read_text(encoding="utf-8"))

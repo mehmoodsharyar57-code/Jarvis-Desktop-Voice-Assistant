@@ -1,5 +1,5 @@
 from __future__ import annotations
-import json, os, queue, threading, tkinter as tk
+import json, os, queue, threading, tkinter as tk, traceback, sys
 from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
 from datetime import datetime
@@ -61,6 +61,8 @@ class JarvisDesktop(tk.Tk):
             ("🎙  Voice Command", self.listen),
             ("📁  Open File", self.pick_file),
             ("🌐  Network Status", self.network),
+            ("🔋  Battery / Power", self.battery),
+            ("📶  Wi-Fi Status", self.wifi),
             ("🖥  System Health", self.health),
             ("🧰  Find Duplicates", self.duplicates),
             ("💾  Smart Backup", self.backup),
@@ -127,6 +129,19 @@ class JarvisDesktop(tk.Tk):
     def refresh_status(self): self.engine.system_health()
     def health(self): self.engine.system_health()
     def network(self): self.engine.network_status()
+    def battery(self):
+        self.write_log(self.engine.ops.battery_status())
+    def wifi(self):
+        self.write_log(self.engine.ops.wifi_status())
+
+    def report_callback_exception(self, exc, value, tb):
+        crash_dir=Path(os.getenv("APPDATA",str(Path.home())))/"SheharyarJarvis59"
+        crash_dir.mkdir(parents=True,exist_ok=True)
+        with (crash_dir/"crash.log").open("a",encoding="utf-8") as f:
+            f.write("\\n"+datetime.now().isoformat()+"\\n")
+            traceback.print_exception(exc,value,tb,file=f)
+        if messagebox.askyesno("JARVIS Recovery","ایک خرابی ہوئی ہے۔ کیا JARVIS دوبارہ شروع کیا جائے؟"):
+            os.execl(sys.executable,sys.executable,*sys.argv)
     def duplicates(self):
         folder = filedialog.askdirectory(title="Folder to scan for duplicate files")
         if folder: threading.Thread(target=self.engine.find_duplicates, args=(folder,), daemon=True).start()

@@ -6,7 +6,6 @@ DefaultDirName={autopf}\SHEHARYAR JARVIS AI 59 KING
 DefaultGroupName=SHEHARYAR JARVIS AI - 59 KING Edition
 OutputDir=..\dist
 OutputBaseFilename=SHEHARYAR-JARVIS-AI-59-KING-Setup
-SetupIconFile=
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

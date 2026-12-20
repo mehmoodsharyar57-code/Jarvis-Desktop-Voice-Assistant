@@ -6,6 +6,7 @@ on:
       - 'Jarvis/jarvis_ai.py'
       - 'Jarvis/advanced_control_center.py'
       - 'Jarvis/advanced_features.py'
+      - 'Jarvis/jarvis_new_features.py'
       - 'requirements-jarvis.txt'
       - '.github/workflows/build-jarvis-ai.yml'
 permissions:
@@ -23,7 +24,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-jarvis.txt
       - name: Validate Python syntax
-        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py
+        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py Jarvis/jarvis_new_features.py
       - name: Build standalone EXE
         run: pyinstaller --noconfirm --clean --windowed --onefile --name "SHEHARYAR-JARVIS-AI-59-KING" Jarvis/jarvis_ai.py
       - name: Package Windows ZIP

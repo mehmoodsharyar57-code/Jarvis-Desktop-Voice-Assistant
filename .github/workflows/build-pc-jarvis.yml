@@ -1,6 +1,10 @@
 name: Build SHEHARYAR JARVIS AI PC (59 KING)
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'PC-JARVIS-59-KING/**'
+      - '.github/workflows/build-pc-jarvis.yml'
   push:
     branches: [pc-jarvis-59king-rebuild]
     paths:
@@ -28,7 +32,7 @@ jobs:
         run: python -m compileall -q main.py assistant.py system_ops.py
       - name: Build standalone EXE
         working-directory: PC-JARVIS-59-KING
-        run: python -m PyInstaller --noconfirm --clean --windowed --onefile --name SHEHARYAR-JARVIS-AI-59-KING main.py
+        run: python -m PyInstaller --noconfirm --clean --windowed --onefile --collect-all pyttsx3 --collect-all speech_recognition --hidden-import=pyttsx3.drivers.sapi5 --hidden-import=win32timezone --name SHEHARYAR-JARVIS-AI-59-KING main.py
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build installer

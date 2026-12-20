@@ -1,0 +1,62 @@
+name: Build SHEHARYAR JARVIS AI PC (59 KING)
+on:
+  workflow_dispatch:
+  push:
+    branches: [pc-jarvis-59king-rebuild]
+    paths:
+      - 'PC-JARVIS-59-KING/**'
+      - '.github/workflows/build-pc-jarvis.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: PC-JARVIS-59-KING/requirements.txt
+      - name: Install dependencies
+        working-directory: PC-JARVIS-59-KING
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Syntax validation
+        working-directory: PC-JARVIS-59-KING
+        run: python -m compileall -q main.py assistant.py system_ops.py
+      - name: Build standalone EXE
+        working-directory: PC-JARVIS-59-KING
+        run: python -m PyInstaller --noconfirm --clean --windowed --onefile --name SHEHARYAR-JARVIS-AI-59-KING main.py
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build installer
+        working-directory: PC-JARVIS-59-KING
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          & "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" installer.iss
+      - name: Build portable ZIP
+        working-directory: PC-JARVIS-59-KING
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release/Portable-JARVIS | Out-Null
+          Copy-Item dist/SHEHARYAR-JARVIS-AI-59-KING.exe release/Portable-JARVIS/
+          Copy-Item README.md release/Portable-JARVIS/
+          Compress-Archive -Path release/Portable-JARVIS/* -DestinationPath release/SHEHARYAR-JARVIS-AI-59-KING-Portable.zip -Force
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHEHARYAR-JARVIS-AI-59-KING-Installer
+          path: PC-JARVIS-59-KING/release/SHEHARYAR-JARVIS-AI-59-KING-Setup.exe
+      - name: Upload portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHEHARYAR-JARVIS-AI-59-KING-Portable
+          path: PC-JARVIS-59-KING/release/SHEHARYAR-JARVIS-AI-59-KING-Portable.zip
+      - name: Upload standalone EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHEHARYAR-JARVIS-AI-59-KING-EXE
+          path: PC-JARVIS-59-KING/dist/SHEHARYAR-JARVIS-AI-59-KING.exe

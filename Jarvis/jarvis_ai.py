@@ -9,6 +9,7 @@ import urllib.request
 import platform
 import socket
 import json
+import re
 import queue
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
@@ -50,6 +51,11 @@ try:
     from missing_features import MissingFeatureServices
 except Exception:
     MissingFeatureServices = None
+
+try:
+    from autonomy_suite import AutonomySuite
+except Exception:
+    AutonomySuite = None
 
 try:
     from media_assistant import MediaAssistant
@@ -105,6 +111,7 @@ class JarvisApp(tk.Tk):
         self.advanced_features = AdvancedFeatureServices() if AdvancedFeatureServices else None
         self.new_features = JarvisNewFeatures(self.advanced_features.errors if self.advanced_features else None) if JarvisNewFeatures else None
         self.missing_features = MissingFeatureServices(settings=self.settings) if MissingFeatureServices else None
+        self.autonomy = AutonomySuite(app=self) if AutonomySuite else None
         if self.missing_features:
             self.missing_features.start_scheduler(notify=lambda msg:self.after(0,lambda:self.say("یاد دہانی: "+msg)))
         self.background_browser = BackgroundBrowser() if BackgroundBrowser else None
@@ -1187,6 +1194,89 @@ class JarvisApp(tk.Tk):
             except Exception as exc:
                 extra.record_error("command-dispatch",exc)
                 self.say("اس فیچر میں مسئلہ آیا: "+str(exc)); return
+        # Extended browser, PC-control, backup and self-development commands.
+        suite=getattr(self,"autonomy",None)
+        browser=getattr(self,"background_browser",None)
+        if suite:
+            try:
+                if q.startswith("web open ") or q.startswith("بیک گراؤنڈ ویب سائٹ کھولو "):
+                    url=q.split(" ",2)[-1].strip()
+                    result=browser.open(url) if browser else None
+                    self.say("بیک گراؤنڈ براؤزر میں ویب سائٹ کھل گئی: "+str(result)); return
+                if q in ("web read","صفحے کا متن پڑھو") and browser:
+                    self.say(browser.read_text()); return
+                if q.startswith("web scroll ") and browser:
+                    direction=q.split(" ",2)[-1]; self.say(str(browser.scroll(direction))); return
+                if q in ("web back","پچھلا صفحہ") and browser:
+                    self.say(str(browser.back())); return
+                if q in ("web forward","اگلا صفحہ") and browser:
+                    self.say(str(browser.forward())); return
+                if q.startswith("web wait ") and browser:
+                    self.say(str(browser.wait(float(q.split()[-1])))); return
+                if q.startswith("web screenshot ") and browser:
+                    self.say("ویب سائٹ اسکرین شاٹ: "+browser.screenshot(q.split(" ",2)[-1])); return
+                if q in ("web close","بیک گراؤنڈ براؤزر بند کرو") and browser:
+                    browser.close(); self.say("بیک گراؤنڈ براؤزر بند کر دیا۔"); return
+                if q.startswith("web key ") and browser:
+                    browser.keyboard(q.split(" ",2)[-1]); self.say("ویب کی بورڈ کمانڈ چلا دی۔"); return
+                if q.startswith("web type ") and browser:
+                    browser.type_text(q.split(" ",2)[-1]); self.say("ویب صفحے پر متن لکھ دیا۔"); return
+                if q.startswith("pc type ") or q.startswith("کمپیوٹر پر لکھو "):
+                    suite.type_computer_text(q.split(" ",2)[-1]); self.say("کمپیوٹر پر متن لکھ دیا۔"); return
+                if q.startswith("pc hotkey "):
+                    suite.keyboard_shortcut(*q.split()[2:]); self.say("کی بورڈ شارٹ کٹ چلا دیا۔"); return
+                if q.startswith("pc click"):
+                    parts=q.split()
+                    if len(parts)==3: suite.mouse_click(int(parts[1]),int(parts[2]))
+                    else: suite.mouse_click()
+                    self.say("ماؤس کلک مکمل۔"); return
+                if q.startswith("pc scroll "):
+                    suite.mouse_scroll(int(q.split()[-1])); self.say("ماؤس اسکرول مکمل۔"); return
+                if q in ("pc processes","چلتے پروگرام دکھاؤ"):
+                    rows=suite.running_programs()
+                    self.say(json.dumps(rows[:40],ensure_ascii=False)); return
+                if q in ("pc ocr","اسکرین کا متن پڑھو"):
+                    self.say(suite.read_screen_ocr() or "اسکرین پر قابلِ شناخت متن نہیں ملا۔"); return
+                if q.startswith("pc settings "):
+                    self.say("Windows Settings کھول رہا ہوں: "+suite.open_windows_settings(q.split()[-1])); return
+                if q.startswith("pc copy ") or q.startswith("pc move "):
+                    action,rest=q.split(" ",1); parts=rest[5:].split("|",1)
+                    if len(parts)!=2: raise ValueError("استعمال: pc copy source | destination")
+                    result=suite.copy_file(*[x.strip() for x in parts]) if action=="pc" and rest.startswith("copy ") else suite.move_file(*[x.strip() for x in parts])
+                    self.say("فائل آپریشن مکمل: "+result); return
+                if q.startswith("offline ai "):
+                    self.say(suite.ollama_chat(q[len("offline ai "):])); return
+                if q.startswith("backup folder "):
+                    sources=[x.strip() for x in q[len("backup folder "):].split("|") if x.strip()]
+                    result=suite.full_backup(sources)
+                    self.say("بیک اپ مکمل اور verification: "+json.dumps(result,ensure_ascii=False)); return
+                if q.startswith("backup schedule "):
+                    parts=q[len("backup schedule "):].split("|")
+                    if len(parts)<2: raise ValueError("استعمال: backup schedule seconds | folder1;folder2")
+                    result=suite.schedule_backup([x.strip() for x in parts[1].split(";") if x.strip()],int(parts[0]))
+                    self.say("مقررہ بیک اپ محفوظ: "+json.dumps(result,ensure_ascii=False)); return
+                if q.startswith("camera backup "):
+                    if not messagebox.askyesno("Camera Backup","کیا آپ ابھی کیمرہ استعمال کرنے اور ایک تصویر محفوظ کرنے کی اجازت دیتے ہیں؟"): return
+                    path=suite.camera_backup(q[len("camera backup "):].strip(),approved=True)
+                    self.say("کیمرہ بیک اپ محفوظ ہو گیا: "+path); return
+                if q.startswith("appearance theme "):
+                    self.say(json.dumps(suite.set_appearance(theme=q[len("appearance theme "):]),ensure_ascii=False)); return
+                if q.startswith("appearance logo "):
+                    self.say(json.dumps(suite.set_appearance(logo=q[len("appearance logo "):]),ensure_ascii=False)); return
+                if q.startswith("appearance animation "):
+                    self.say(json.dumps(suite.set_appearance(animation=q[len("appearance animation "):]),ensure_ascii=False)); return
+                if q.startswith("JARVIS add feature ") or q.startswith("jarvis add feature ") or q.startswith("یہ فیچر جاروِس میں شامل کرو "):
+                    request=q.split(" ",3)[-1] if q.lower().startswith("jarvis add feature ") else q[len("یہ فیچر جاروِس میں شامل کرو "):]
+                    plan=suite.prepare_self_development(request)
+                    self.say("سیلف ڈویلپمنٹ نے درخواست اور موجودہ ماڈیولز محفوظ کر لیے ہیں۔ اب میں اس فیچر کا اردو میں پلان تیار کر رہا ہوں۔")
+                    self.ask_ai("You are JARVIS self-development engineer. User request: "+request+
+                        ". Inspect this module inventory: "+json.dumps(plan,ensure_ascii=False)+
+                        ". Explain exact missing capability, files to change, preserve every existing feature, tests, backup and rollback. Do not claim code was changed. Ask for explicit approval before applying any patch. Reply in Urdu script.")
+                    return
+            except Exception as exc:
+                if getattr(self,"missing_features",None): self.missing_features.record_error("autonomy-command",exc)
+                self.say("یہ کام مکمل نہیں ہو سکا: "+str(exc)); return
+
         # Text-command shortcuts: the same command box accepts typed commands.
         if any(x in q for x in ["download this video","download video","ویڈیو ڈاؤنلوڈ","اس ویڈیو کو ڈاؤنلوڈ"]):
             self.open_video_download(); return

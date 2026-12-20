@@ -66,7 +66,10 @@ class JarvisDesktop(tk.Tk):
             ("🖥  System Health", self.health),
             ("🧰  Find Duplicates", self.duplicates),
             ("💾  Smart Backup", self.backup),
-            ("⚙  Settings / AI Model", self.settings),
+            ("⚙  Settings Manager", self.settings),
+            ("🧠  AI Model Switcher", self.settings),
+            ("🛡  Permission & Security", self.security_guard),
+            ("♻  Automatic Recovery", self.recovery_status),
             ("🧾  Voice History", self.history),
             ("🧠  Self Development", self.self_development),
         ]:
@@ -172,6 +175,18 @@ class JarvisDesktop(tk.Tk):
         rows=self.engine.command_history()
         self.write_log("VOICE / COMMAND HISTORY:")
         for row in rows[-30:]: self.write_log(row)
+    def security_guard(self):
+        win=tk.Toplevel(self); win.title("Permission & Security Guard"); win.configure(bg=PANEL); win.geometry("520x300")
+        tk.Label(win,text="حساس کام کرنے سے پہلے اجازت لازمی ہے",bg=PANEL,fg=GOLD,font=("Segoe UI",14,"bold")).pack(pady=18)
+        tk.Label(win,text="Wi-Fi کنٹرول پہلے ہی تصدیقی ڈائیلاگ استعمال کرتا ہے.\nفائل حذف کرنا، سسٹم سیٹنگز بدلنا، کوڈ چلانا یا خودکار اپڈیٹ خاموشی سے نہیں ہوگا.\nہر نئی حساس کارروائی سے پہلے واضح منظوری لی جائے گی.",bg=PANEL,fg="white",justify="left",wraplength=460).pack(padx=20,pady=12)
+        ttk.Button(win,text="CLOSE",command=win.destroy).pack(pady=12)
+    def recovery_status(self):
+        crash=Path(os.getenv("APPDATA",str(Path.home())))/"SheharyarJarvis59"/"crash.log"
+        count=0
+        try:
+            if crash.exists(): count=len(crash.read_text(encoding="utf-8",errors="ignore").splitlines())
+        except Exception: pass
+        self.write_log("Automatic Recovery: crash log checked; log lines: "+str(count)+". GUI callback crash restart prompt is enabled.")
     def self_development(self):
         self.write_log("Self-development: محفوظ اپڈیٹس اور مجوزہ فیچرز کی جانچ؛ خودکار کوڈ تبدیلی نہیں ہوگی۔")
         self.write_log("اپ گریڈ صرف بیک اپ، تبدیلی کے جائزے اور آپ کی اجازت کے بعد ہوگا۔")

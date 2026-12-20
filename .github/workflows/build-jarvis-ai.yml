@@ -6,6 +6,7 @@ on:
       - 'Jarvis/jarvis_ai.py'
       - 'Jarvis/advanced_control_center.py'
       - 'Jarvis/advanced_features.py'
+      - 'PC-JARVIS-59-KING/**'
       - 'requirements-jarvis.txt'
       - '.github/workflows/build-jarvis-ai.yml'
 permissions:
@@ -55,3 +56,55 @@ jobs:
         with:
           name: SHEHARYAR-JARVIS-AI-59-KING-EXE
           path: dist/SHEHARYAR-JARVIS-AI-59-KING.exe
+
+  build-pc-jarvis:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: PC-JARVIS-59-KING/requirements.txt
+      - name: Install PC JARVIS dependencies
+        working-directory: PC-JARVIS-59-KING
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Validate PC JARVIS source
+        working-directory: PC-JARVIS-59-KING
+        run: python -m compileall -q main.py assistant.py system_ops.py
+      - name: Build PC JARVIS standalone EXE
+        working-directory: PC-JARVIS-59-KING
+        run: python -m PyInstaller --noconfirm --clean --windowed --onefile --collect-all pyttsx3 --collect-all speech_recognition --hidden-import=pyttsx3.drivers.sapi5 --hidden-import=win32timezone --name SHEHARYAR-JARVIS-AI-59-KING main.py
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build PC JARVIS installer
+        working-directory: PC-JARVIS-59-KING
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          & "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" installer.iss
+      - name: Build PC JARVIS portable ZIP
+        working-directory: PC-JARVIS-59-KING
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release/Portable-JARVIS | Out-Null
+          Copy-Item dist/SHEHARYAR-JARVIS-AI-59-KING.exe release/Portable-JARVIS/
+          Copy-Item README.md release/Portable-JARVIS/
+          Compress-Archive -Path release/Portable-JARVIS/* -DestinationPath release/SHEHARYAR-JARVIS-AI-59-KING-Portable.zip -Force
+      - name: Upload PC JARVIS installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHEHARYAR-JARVIS-AI-59-KING-Installer
+          path: PC-JARVIS-59-KING/release/SHEHARYAR-JARVIS-AI-59-KING-Setup.exe
+      - name: Upload PC JARVIS portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHEHARYAR-JARVIS-AI-59-KING-Portable
+          path: PC-JARVIS-59-KING/release/SHEHARYAR-JARVIS-AI-59-KING-Portable.zip
+      - name: Upload PC JARVIS standalone EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHEHARYAR-JARVIS-AI-59-KING-EXE
+          path: PC-JARVIS-59-KING/dist/SHEHARYAR-JARVIS-AI-59-KING.exe

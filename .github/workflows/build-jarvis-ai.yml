@@ -5,6 +5,7 @@ on:
     paths:
       - 'Jarvis/jarvis_ai.py'
       - 'Jarvis/missing_features.py'
+      - 'Jarvis/autonomy_suite.py'
       - 'Jarvis/advanced_control_center.py'
       - 'Jarvis/advanced_features.py'
       - 'Jarvis/background_browser.py'
@@ -27,7 +28,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-jarvis.txt
       - name: Validate Python syntax
-        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/missing_features.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py Jarvis/jarvis_new_features.py Jarvis/background_browser.py Jarvis/self_development.py Jarvis/media_assistant.py
+        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/autonomy_suite.py Jarvis/missing_features.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py Jarvis/jarvis_new_features.py Jarvis/background_browser.py Jarvis/self_development.py Jarvis/media_assistant.py
       - name: Build standalone EXE
         run: pyinstaller --noconfirm --clean --windowed --onefile --collect-all playwright --collect-all yt_dlp --name "SHEHARYAR-JARVIS-AI-59-KING" Jarvis/jarvis_ai.py
       - name: Package Windows ZIP
@@ -41,7 +42,7 @@ jobs:
           Run SHEHARYAR-JARVIS-AI-59-KING.exe on Windows 10/11.
           Features: voice input, speech output, mouse and keyboard commands,
           ChatGPT/OpenAI, Google Gemini, custom AI providers, universal app/website connector,
-          AI Code Lab for reviewed code-improvement proposals, additive Advanced Control Center, file and folder tools, plugin manager, settings/plugin backup and restore, release download with optional SHA-256 verification, and permission-based screen capture.
+          AI Code Lab and review-first Self Development, background website automation (form fill, keyboard, page text, scrolling, navigation and screenshots), PC control (OCR, processes, keyboard/mouse, Windows settings and file operations), local Ollama AI, appearance preferences, verified ZIP backups and scheduled backups, optional camera snapshots with consent, EXE and portable ZIP packaging, additive Advanced Control Center, file and folder tools, plugin manager, settings/plugin backup and restore, release download with optional SHA-256 verification, and permission-based screen capture.
           Open AI / Plugins in the app to enter your own provider and API key.
           API keys are stored locally in your Windows user profile.
           AI providers require internet access and may charge for API usage.

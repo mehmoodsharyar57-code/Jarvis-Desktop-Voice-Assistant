@@ -36,6 +36,16 @@ try:
 except Exception:
     JarvisNewFeatures = None
 
+try:
+    from background_browser import BackgroundBrowser
+except Exception:
+    BackgroundBrowser = None
+
+try:
+    from self_development import SelfDevelopment
+except Exception:
+    SelfDevelopment = None
+
 APP = "SHEHARYAR JARVIS AI — 59 KING Edition"
 BLUE = "#8b1e1e"  # armor red
 BG = "#101316"   # graphite
@@ -84,6 +94,8 @@ class JarvisApp(tk.Tk):
         self._build()
         self.advanced_features = AdvancedFeatureServices() if AdvancedFeatureServices else None
         self.new_features = JarvisNewFeatures(self.advanced_features.errors if self.advanced_features else None) if JarvisNewFeatures else None
+        self.background_browser = BackgroundBrowser() if BackgroundBrowser else None
+        self.self_development = SelfDevelopment() if SelfDevelopment else None
         self.say("السلام علیکم! جاروِس تیار ہے۔ آپ اردو یا انگریزی میں حکم دے سکتے ہیں۔")
         self.after(1500, self.refresh_health)
 
@@ -655,6 +667,8 @@ class JarvisApp(tk.Tk):
         ]
         for label,fn in rows:
             ttk.Button(body,text=label,command=fn).pack(fill="x",pady=4)
+        ttk.Button(body,text="101  Self Development & Auto Upgrade — کوڈ اسکین اور نیا فیچر پلان",command=self.open_self_development).pack(fill="x",pady=4)
+        ttk.Button(body,text="102  Background Website Automation — بیک گراؤنڈ ویب سائٹ کنٹرول",command=self.open_background_website).pack(fill="x",pady=4)
         voice=tk.LabelFrame(body,text="Owner Voice Identity / Wake Word",bg="#100b0e",fg="#f3d58d")
         voice.pack(fill="x",pady=10)
         ttk.Button(voice,text="اپنی آواز رجسٹر کریں (تین نمونے)",command=self.open_voice_repair_update).pack(fill="x",padx=8,pady=4)
@@ -663,6 +677,85 @@ class JarvisApp(tk.Tk):
         tk.Label(win,text="نوٹ: آواز کی شناخت تجرباتی ہے؛ یہ ریکارڈنگ/AI voice clone کے خلاف مکمل تحفظ نہیں۔ حساس کاموں کے لیے الگ اجازت برقرار رہے گی۔",
                  bg="#090608",fg="#d8c8b0",wraplength=700).pack(pady=8)
         ttk.Button(win,text="Close",command=win.destroy).pack(pady=8)
+
+    def open_self_development(self):
+        if not self.self_development:
+            messagebox.showerror("Self Development","Self-development module لوڈ نہیں ہوا۔")
+            return
+        request=simpledialog.askstring("59 KING Self Development",
+            "کون سا نیا فیچر شامل یا بہتر کرنا ہے؟ تمام پرانے فنکشنز برقرار رہیں گے:",parent=self)
+        if not request:return
+        try:
+            path, files=self.self_development.save_upgrade_request(request)
+            inventory="\n".join(f"- {x['file']} ({x['lines']} lines)" for x in files[:30])
+            prompt=("You are the self-development engineer for SHEHARYAR JARVIS AI — 59 KING Edition. "
+                    "Inspect this module inventory and prepare a safe, file-by-file implementation plan for: "+request+
+                    ". Preserve all existing functions. Include exact code changes, dependencies, syntax/tests, backup and rollback. "
+                    "Do not claim code has been changed. Do not suggest unreviewed self-modification. "
+                    "Reply in Urdu script.\n\nModules:\n"+inventory)
+            if self.settings.get("api_key"):
+                self.ask_ai(prompt)
+            messagebox.showinfo("Self Development",
+                "ماڈیولز اسکین کر لیے گئے اور اپ گریڈ درخواست محفوظ ہے:\n"+str(path)+
+                ("\nمنسلک AI کو پلان کے لیے بھیج دی گئی۔" if self.settings.get("api_key") else
+                 "\nAI پلان کے لیے پہلے AI Connections میں API Key لگائیں۔"),parent=self)
+        except Exception as exc:
+            if self.advanced_features:self.advanced_features.errors.record("self-development",exc)
+            messagebox.showerror("Self Development",str(exc),parent=self)
+
+    def open_background_website(self):
+        if not self.background_browser:
+            messagebox.showerror("Background Website","Background browser module لوڈ نہیں ہوا۔")
+            return
+        win=tk.Toplevel(self)
+        win.title("59 KING — Background Website Automation")
+        win.geometry("720x620")
+        win.configure(bg="#090608")
+        tk.Label(win,text="102  BACKGROUND WEBSITE AUTOMATION",
+                 bg="#090608",fg="#f3d58d",font=("Segoe UI",15,"bold")).pack(pady=10)
+        url=tk.StringVar()
+        row=tk.Frame(win,bg="#090608");row.pack(fill="x",padx=14,pady=8)
+        ttk.Entry(row,textvariable=url).pack(side="left",fill="x",expand=True,padx=4)
+        def run(fn,success="کام مکمل ہو گیا۔"):
+            try:
+                result=fn()
+                if isinstance(result,(dict,list)): result=json.dumps(result,ensure_ascii=False,indent=2)
+                if result is not None: output.insert("end",str(result)+"\n\n");output.see("end")
+                self.status.set(success)
+            except Exception as exc:
+                if self.advanced_features:self.advanced_features.errors.record("background-browser",exc)
+                messagebox.showerror("Background Website",str(exc),parent=win)
+        ttk.Button(row,text="Open in Background",command=lambda:run(lambda:self.background_browser.open(url.get()))).pack(side="left",padx=4)
+        output=tk.Text(win,bg="#100b0e",fg="#e9dfcf",wrap="word")
+        output.pack(fill="both",expand=True,padx=14,pady=8)
+        def read_page():
+            text=self.background_browser.read_text()
+            output.insert("end",text+"\n\n");output.see("end")
+        def click():
+            selector=simpledialog.askstring("Click","CSS selector، مثلاً button[type=submit]:",parent=win)
+            if selector:run(lambda:self.background_browser.click(selector))
+        def fill():
+            selector=simpledialog.askstring("Fill form","CSS selector، مثلاً input[name=email]:",parent=win)
+            if not selector:return
+            value=simpledialog.askstring("Fill form","اس فیلڈ میں کیا لکھنا ہے؟",parent=win)
+            if value is not None:run(lambda:self.background_browser.fill(selector,value))
+        def screenshot():
+            path=Path.home()/"Pictures"/("Jarvis_Background_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".png")
+            run(lambda:self.background_browser.screenshot(path))
+        actions=tk.Frame(win,bg="#090608");actions.pack(fill="x",padx=12,pady=8)
+        buttons=[
+            ("Read Page",lambda:run(read_page)),("Scroll Down",lambda:run(lambda:self.background_browser.scroll("down"))),
+            ("Scroll Up",lambda:run(lambda:self.background_browser.scroll("up"))),("Click",click),("Fill Form",fill),
+            ("Back",lambda:run(self.background_browser.back)),("Forward",lambda:run(self.background_browser.forward)),
+            ("Wait 2 sec",lambda:run(lambda:self.background_browser.wait(2))),("Screenshot",screenshot),
+            ("Close Background Browser",lambda:run(self.background_browser.close,"بیک گراؤنڈ براؤزر بند ہو گیا۔"))
+        ]
+        for i,(label,fn) in enumerate(buttons):
+            ttk.Button(actions,text=label,command=fn).grid(row=i//2,column=i%2,sticky="ew",padx=3,pady=3)
+        actions.columnconfigure(0,weight=1);actions.columnconfigure(1,weight=1)
+        tk.Label(win,text="نوٹ: لاگ اِن، فارم جمع کرانے یا حساس ویب کارروائی سے پہلے صارف کی اجازت ضروری ہے۔",
+                 bg="#090608",fg="#d8c8b0",wraplength=680).pack(pady=4)
+        win.protocol("WM_DELETE_WINDOW",lambda:(self.background_browser.close(),win.destroy()))
 
     def listen_voice(self):
         if not sr:

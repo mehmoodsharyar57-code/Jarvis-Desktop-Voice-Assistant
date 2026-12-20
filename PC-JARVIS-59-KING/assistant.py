@@ -17,7 +17,11 @@ class JarvisEngine:
         self._voice_stop = False
         self.settings = {"provider":"OpenAI-compatible","model":"","base_url":"https://api.openai.com/v1","api_key":"","voice_language":"en-US","offline_mode":False}
         try: self.settings.update(json.loads(SETTINGS.read_text(encoding="utf-8")))
-        except Exception: pass
+        except Exception:
+            backup=SETTINGS.with_suffix(".json.bak")
+            try:
+                if backup.exists(): self.settings.update(json.loads(backup.read_text(encoding="utf-8")))
+            except Exception: pass
 
     def say(self, text):
         self.emit("log", "JARVIS: " + text)
@@ -182,11 +186,21 @@ class JarvisEngine:
     def ask_ai(self, prompt):
         if self.settings.get("offline_mode"): return "آف لائن موڈ فعال ہے۔ اس حکم کے لیے مقامی کمانڈ دستیاب نہیں۔"
         key=self.settings.get("api_key","")
-        if not key: return "یہ حکم سمجھنے کے لیے AI کنکشن درکار ہے۔ Settings میں اپنا API provider اور key درج کریں۔ مقامی PC کمانڈز بغیر key کے بھی چلتی ہیں۔"
+        if not key: return "یہ حکم سمجھنے کے لیے AI کنکشن درکار ہے۔ Settings میں اپنا provider اور key درج کریں۔ مقامی PC کمانڈز بغیر key کے بھی چلتی ہیں۔"
+        provider=self.settings.get("provider","OpenAI-compatible").lower()
         base=self.settings.get("base_url","").rstrip("/")
         model=self.settings.get("model","")
-        if not base or not model: return "Settings میں AI model اور API Base URL مکمل کریں۔"
-        payload=json.dumps({"model":model,"messages":[{"role":"system","content":"You are a PC assistant. Do not claim an action was completed unless a local tool actually completed it. For dangerous or destructive actions, ask for user confirmation."},{"role":"user","content":prompt}]}).encode()
+        if not model: return "Settings میں AI model مکمل کریں۔"
+        system="You are a PC assistant. Never claim a local action was completed unless a local tool actually completed it. Do not execute destructive actions; request explicit user confirmation."
+        if "gemini" in provider:
+            base=base or "https://generativelanguage.googleapis.com/v1beta"
+            url=f"{base}/models/{urllib.parse.quote(model)}:generateContent?key={urllib.parse.quote(key)}"
+            payload=json.dumps({"systemInstruction":{"parts":[{"text":system}]},"contents":[{"role":"user","parts":[{"text":prompt}]}]}).encode()
+            req=urllib.request.Request(url,data=payload,headers={"Content-Type":"application/json"})
+            with urllib.request.urlopen(req,timeout=30) as response: data=json.loads(response.read().decode())
+            return data["candidates"][0]["content"]["parts"][0]["text"]
+        base=base or "https://api.openai.com/v1"
+        payload=json.dumps({"model":model,"messages":[{"role":"system","content":system},{"role":"user","content":prompt}]}).encode()
         req=urllib.request.Request(base+"/chat/completions",data=payload,headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"})
         with urllib.request.urlopen(req,timeout=30) as response: data=json.loads(response.read().decode())
         return data["choices"][0]["message"]["content"]

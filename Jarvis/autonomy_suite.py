@@ -3,7 +3,7 @@ Destructive actions are explicit, camera access requires consent, and updates ar
 review-first. Optional Windows/desktop packages are imported only when needed.
 """
 from __future__ import annotations
-import hashlib, json, os, shutil, subprocess, sys, time, zipfile
+import hashlib, json, os, shutil, subprocess, sys, time, zipfile, threading
 from datetime import datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -21,6 +21,8 @@ class AutonomySuite:
         self.theme_file = self.profile / "appearance.json"
         self.backup_dir = self.profile / "backups"
         self.backup_dir.mkdir(exist_ok=True)
+        self._backup_stop=threading.Event()
+        self._backup_thread=None
 
     # ---------- Windows / whole-PC controls ----------
     def _gui(self):
@@ -201,6 +203,32 @@ class AutonomySuite:
         rows.append(row)
         tasks.write_text(json.dumps(rows,indent=2),encoding="utf-8")
         return row
+
+    def start_backup_scheduler(self, notify=None):
+        if self._backup_thread and self._backup_thread.is_alive(): return
+        def worker():
+            schedule=self.profile/"backup_schedule.json"
+            while not self._backup_stop.wait(15):
+                try: rows=json.loads(schedule.read_text(encoding="utf-8")) if schedule.exists() else []
+                except Exception: rows=[]
+                changed=False
+                for row in rows:
+                    if not row.get("done") and float(row.get("due",0))<=time.time():
+                        try:
+                            result=self.full_backup(row.get("sources",[]),row.get("label","scheduled"))
+                            row["done"]=True; row["result"]=result; changed=True
+                            if notify: notify("مقررہ بیک اپ مکمل: "+str(result.get("path")))
+                        except Exception as exc:
+                            row["error"]=str(exc); row["done"]=True; changed=True
+                            if notify: notify("مقررہ بیک اپ ناکام: "+str(exc))
+                if changed:
+                    try: schedule.write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding="utf-8")
+                    except OSError: pass
+        self._backup_thread=threading.Thread(target=worker,daemon=True,name="JarvisBackupScheduler")
+        self._backup_thread.start()
+
+    def stop(self):
+        self._backup_stop.set()
 
     # ---------- App packaging helpers ----------
     def build_windows_exe(self, entry_script, approved=False):

@@ -1,6 +1,4 @@
-"""Add-on control center for SHEHARYAR JARVIS AI — additive, non-destructive features.
-This module never edits or deletes existing project source files.
-"""
+"""Add-on control center for SHEHARYAR JARVIS AI — additive tools with approval gates."""
 import os, sys, json, shutil, hashlib, threading, urllib.request, urllib.error, webbrowser, subprocess
 from pathlib import Path
 from datetime import datetime
@@ -181,7 +179,8 @@ class AdvancedControlCenter:
         tk.Label(p,text="کوڈ اپ گریڈ، اپ ڈیٹ اور بیک اپ — تمام تبدیلیاں آپ کی اجازت سے۔",
                  bg="#100b0e",fg="#f2bd55",wraplength=760).pack(pady=12)
         self._btn(p,"Open Safe Self-Development Engine",self.open_self_development)
-        self._btn(p,"Ask Connected AI to Plan a Self-Upgrade",self.ai_self_upgrade)\n        self._btn(p,"Create an AI code-improvement request",self.code_upgrade_request)
+        self._btn(p,"Ask Connected AI to Plan a Self-Upgrade",self.ai_self_upgrade)
+        self._btn(p,"Create an AI code-improvement request",self.code_upgrade_request)
         self._btn(p,"Full backup before code changes",self.backup_full_project)
         self._btn(p,"Back up Jarvis settings and plugin data",self.backup_data)
         self._btn(p,"Full backup: user data + project source",self.backup_full_project)
@@ -196,7 +195,8 @@ class AdvancedControlCenter:
             return
         SelfDevelopmentWindow(self.app)
 
-    def ai_self_upgrade(self):\n        req=simpledialog.askstring(
+    def ai_self_upgrade(self):
+        req=simpledialog.askstring(
             "59 KING AI Self-Upgrade",
             "کیا چیز اپ گریڈ کرنی ہے؟ مثال: نئی زبان، نیا فیچر، تھیم یا بگ فکس:",
             parent=self.win

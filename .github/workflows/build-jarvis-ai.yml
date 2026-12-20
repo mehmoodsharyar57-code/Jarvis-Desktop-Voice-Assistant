@@ -8,6 +8,7 @@ on:
       - 'Jarvis/advanced_features.py'
       - 'Jarvis/background_browser.py'
       - 'Jarvis/self_development.py'
+      - 'Jarvis/media_assistant.py'
       - 'requirements-jarvis.txt'
       - '.github/workflows/build-jarvis-ai.yml'
 permissions:
@@ -25,9 +26,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-jarvis.txt
       - name: Validate Python syntax
-        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py Jarvis/jarvis_new_features.py Jarvis/background_browser.py Jarvis/self_development.py
+        run: python -m compileall -q Jarvis/jarvis_ai.py Jarvis/advanced_control_center.py Jarvis/advanced_features.py Jarvis/jarvis_new_features.py Jarvis/background_browser.py Jarvis/self_development.py Jarvis/media_assistant.py
       - name: Build standalone EXE
-        run: pyinstaller --noconfirm --clean --windowed --onefile --collect-all playwright --name "SHEHARYAR-JARVIS-AI-59-KING" Jarvis/jarvis_ai.py
+        run: pyinstaller --noconfirm --clean --windowed --onefile --collect-all playwright --collect-all yt_dlp --name "SHEHARYAR-JARVIS-AI-59-KING" Jarvis/jarvis_ai.py
       - name: Package Windows ZIP
         shell: pwsh
         run: |

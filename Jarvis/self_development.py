@@ -148,3 +148,84 @@ class SelfDevelopmentEngine:
                 target.write_bytes(zf.read(name))
                 restored.append(name)
         return restored
+
+
+class SelfDevelopmentWindow:
+    """Small Tk UI for analysis, full backup, approved patch application and rollback."""
+    def __init__(self, app):
+        import tkinter as tk
+        from tkinter import filedialog, messagebox, ttk
+        self.tk, self.filedialog, self.messagebox, self.ttk = tk, filedialog, messagebox, ttk
+        self.app = app
+        self.project = Path(__file__).resolve().parent.parent
+        self.engine = SelfDevelopmentEngine(self.project)
+        self.win = tk.Toplevel(app)
+        self.win.title("59 KING • Safe Self Development")
+        self.win.geometry("760x560")
+        self.win.configure(bg="#09080b")
+        tk.Label(self.win, text="♛  SELF DEVELOPMENT • SAFE MODE", bg="#09080b",
+                 fg="#f2bd55", font=("Segoe UI", 15, "bold")).pack(pady=12)
+        tk.Label(self.win, text="جاروِس اپنے کوڈ کا جائزہ لے سکتا ہے، بیک اپ بنا سکتا ہے اور آپ کی منظوری سے JSON پیچ لاگو کر سکتا ہے۔",
+                 bg="#09080b", fg="#e9dfcf", wraplength=700).pack(padx=16, pady=6)
+        row = tk.Frame(self.win, bg="#09080b"); row.pack(fill="x", padx=16, pady=8)
+        ttk.Button(row, text="Analyze Project", command=self.analyze).pack(side="left", padx=4)
+        ttk.Button(row, text="Full Source Backup", command=self.backup).pack(side="left", padx=4)
+        ttk.Button(row, text="Apply Approved Patch JSON", command=self.apply_patch).pack(side="left", padx=4)
+        ttk.Button(row, text="Rollback from Backup ZIP", command=self.rollback).pack(side="left", padx=4)
+        self.output = tk.Text(self.win, bg="#100b0e", fg="#f4e8d0", insertbackground="#f2bd55",
+                              wrap="word", font=("Consolas", 9))
+        self.output.pack(fill="both", expand=True, padx=16, pady=10)
+        self.output.insert("end", "حفاظتی اصول:\n• ہر تبدیلی سے پہلے مکمل سورس بیک اپ\n• Python syntax validation\n• پیچ لاگو کرنے سے پہلے واضح اجازت\n• ناکامی پر اسی عمل کی تبدیلیاں واپس\n• شیل کمانڈ یا خودکار executable نہیں چلایا جاتا\n")
+
+    def analyze(self):
+        try:
+            report = self.engine.analyze()
+            path = self.project / "jarvis_self_development_report.json"
+            path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            self.output.insert("end", f"\nتجزیہ مکمل: {report['python_files']} Python فائلیں، {len(report['syntax_errors'])} syntax errors، {len(report['todo_items'])} TODO/FIXME۔\nرپورٹ: {path}\n")
+            if report["syntax_errors"]:
+                self.output.insert("end", json.dumps(report["syntax_errors"], ensure_ascii=False, indent=2) + "\n")
+        except Exception as exc:
+            self.messagebox.showerror("Analysis failed", str(exc), parent=self.win)
+
+    def backup(self):
+        try:
+            path = self.engine.create_backup()
+            self.output.insert("end", f"\nمکمل سورس بیک اپ محفوظ: {path}\n")
+        except Exception as exc:
+            self.messagebox.showerror("Backup failed", str(exc), parent=self.win)
+
+    def apply_patch(self):
+        path = self.filedialog.askopenfilename(title="Select approved patch JSON", filetypes=[("JSON files", "*.json")])
+        if not path:
+            return
+        try:
+            preview = json.loads(Path(path).read_text(encoding="utf-8"))
+            files = preview.get("files", {})
+            names = list(files) if isinstance(files, dict) else []
+            if not names:
+                raise ValueError('JSON میں "files" کے اندر فائلیں موجود نہیں۔')
+            if not self.messagebox.askyesno("Final approval",
+                    "یہ فائلیں تبدیل ہوں گی:\n\n" + "\n".join(names) +
+                    "\n\nپہلے بیک اپ بنے گا۔ کیا آپ تبدیلی کی اجازت دیتے ہیں؟", parent=self.win):
+                return
+            result = self.engine.apply_patch(path, approved=True)
+            self.output.insert("end", "\nپیچ کامیابی سے لاگو ہوا۔\n" + json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+            self.messagebox.showinfo("Patch applied", "تبدیلی لاگو ہو گئی۔ اب الگ سے tests چلائیں اور مسئلہ ہو تو rollback کریں۔", parent=self.win)
+        except Exception as exc:
+            self.messagebox.showerror("Patch rejected", str(exc), parent=self.win)
+
+    def rollback(self):
+        path = self.filedialog.askopenfilename(title="Select source backup ZIP", filetypes=[("ZIP backups", "*.zip")],
+                                               initialdir=str(self.engine.backup_dir))
+        if not path:
+            return
+        if not self.messagebox.askyesno("Confirm rollback",
+                "منتخب بیک اپ سے پروجیکٹ فائلیں بحال ہوں گی۔ موجودہ حالت کا بیک اپ بھی پہلے بنے گا۔ جاری رکھیں؟",
+                parent=self.win):
+            return
+        try:
+            restored = self.engine.rollback(path, approved=True)
+            self.output.insert("end", f"\nRollback مکمل: {len(restored)} فائلیں بحال ہوئیں۔\n")
+        except Exception as exc:
+            self.messagebox.showerror("Rollback failed", str(exc), parent=self.win)

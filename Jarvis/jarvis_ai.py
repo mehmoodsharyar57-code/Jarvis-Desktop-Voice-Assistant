@@ -22,6 +22,12 @@ try:
     from king59.ui.avatar_voice_center import AvatarVoiceCenter
 except Exception:
     AvatarVoiceCenter = None
+
+try:
+    from king59.self_development.engine import SelfDevelopmentEngine
+    from king59.core.model_router import ModelRouter, ProviderConfig
+except Exception:
+    SelfDevelopmentEngine = ModelRouter = ProviderConfig = None
 from datetime import datetime
 
 try:
@@ -131,7 +137,7 @@ class JarvisApp(tk.Tk):
         nav_items=[("⌂","Home",lambda:self.refresh_health()),("♬","AI Chat",lambda:self.command_entry.focus_set()),
                    ("♩","Voice Assistant",self.listen_voice),("♙","Avatar & Voice Studio",self.open_avatar_voice_center),("♧","AI Connections",self.open_settings),
                    ("⬡","Plugins",self.open_plugin_store),("▧","Media",lambda:self.open_url("https://www.youtube.com")),
-                   ("⚒","Tools",self.code_lab),("▣","Advanced Control Center",self.open_advanced_control_center),("?","Help",lambda:self.say("میں حاضر ہوں۔ نیچے کمانڈ باکس میں اپنا حکم لکھیں۔"))]
+                   ("⚒","Tools",self.code_lab),("🧠","Self Development",self.open_self_development),("▣","Advanced Control Center",self.open_advanced_control_center),("?","Help",lambda:self.say("میں حاضر ہوں۔ نیچے کمانڈ باکس میں اپنا حکم لکھیں۔"))]
         for ico,label,cmd in nav_items:
             b=tk.Button(left,text=f"{ico}   {label}",command=cmd,anchor="w",bg="#100b0e",fg="#f3e8d5",
                         activebackground="#67131a",activeforeground="white",relief="flat",
@@ -1209,6 +1215,85 @@ class JarvisApp(tk.Tk):
             reply += " (ماؤس/کی بورڈ کنٹرول دستیاب نہیں۔)"
         self.say(reply)
 
+
+    def open_self_development(self):
+        if SelfDevelopmentEngine is None or ModelRouter is None:
+            messagebox.showerror("Self Development", "Self-development modules could not be loaded.")
+            return
+        win = tk.Toplevel(self)
+        win.title("59 KING • JARVIS Self Development")
+        win.geometry("760x620")
+        win.configure(bg="#080b14")
+        tk.Label(win, text="JARVIS SELF-DEVELOPMENT ENGINE",
+                 bg="#080b14", fg="#f3d58d",
+                 font=("Segoe UI", 15, "bold")).pack(anchor="w", padx=14, pady=12)
+        tk.Label(win, text="اپنی تبدیلی لکھیں۔ پہلے AI منصوبہ اور فائلوں کی فہرست دکھائے گا؛ پھر آپ کی منظوری کے بعد بیک اَپ، تبدیلی اور ٹیسٹ ہوں گے۔",
+                 bg="#080b14", fg="#e7f4ff", wraplength=710,
+                 justify="left").pack(anchor="w", padx=14)
+        request = tk.Text(win, height=5, wrap="word")
+        request.pack(fill="x", padx=14, pady=8)
+        output = tk.Text(win, wrap="word")
+        output.pack(fill="both", expand=True, padx=14, pady=8)
+        state = {"plan": None}
+        def propose():
+            task = request.get("1.0", "end").strip()
+            if not task:
+                return
+            if not self.settings.get("api_key") or not self.settings.get("model"):
+                messagebox.showwarning("AI Settings", "پہلے AI API Key اور Model سیٹ کریں۔", parent=win)
+                return
+            output.delete("1.0", "end")
+            output.insert("end", "AI منصوبہ تیار کر رہا ہے…")
+            def worker():
+                try:
+                    cfg = ProviderConfig(
+                        name={"openai / chatgpt": "openai", "google gemini": "gemini", "chatgpt": "openai"}.get(self.settings.get("provider", "openai").lower(), self.settings.get("provider", "openai").lower()),
+                        model=self.settings.get("model", ""),
+                        api_key=self.settings.get("api_key", ""),
+                        base_url=self.settings.get("base_url", ""),
+                        enabled=True,
+                    )
+                    router = ModelRouter([cfg])
+                    root = Path(__file__).resolve().parents[1]
+                    engine = SelfDevelopmentEngine(root)
+                    plan = engine.propose(task, router)
+                    state["plan"] = plan
+                    view = "منصوبہ: " + str(plan.get("summary", "")) + "\n\nفائلیں:\n"
+                    view += "\n".join("• " + name for name in plan["files"])
+                    view += "\n\nابھی کوئی فائل تبدیل نہیں ہوئی۔ Apply بٹن دبانے سے پہلے منصوبہ دیکھ لیں۔"
+                    self.after(0, lambda: (output.delete("1.0", "end"), output.insert("end", view)))
+                except Exception as exc:
+                    msg = str(exc)
+                    self.after(0, lambda: (output.delete("1.0", "end"), output.insert("end", "خرابی: " + msg)))
+            threading.Thread(target=worker, daemon=True).start()
+        def apply():
+            plan = state.get("plan")
+            if not plan:
+                messagebox.showwarning("No plan", "پہلے منصوبہ بنائیں۔", parent=win)
+                return
+            if not messagebox.askyesno("Confirm code changes",
+                    "کیا آپ اس منصوبے کی فائلوں میں تبدیلی، بیک اَپ اور ٹیسٹ کی اجازت دیتے ہیں؟",
+                    parent=win):
+                return
+            output.insert("end", "\n\nمنظور شدہ تبدیلیاں لگائی جا رہی ہیں…")
+            def worker():
+                try:
+                    root = Path(__file__).resolve().parents[1]
+                    engine = SelfDevelopmentEngine(root)
+                    report = engine.apply_plan(plan, approved=True)
+                    view = ("حالت: " + report.status + "\n" + report.summary +
+                            "\nفائلیں: " + ", ".join(report.changed_files) +
+                            "\nبیک اَپ: " + report.backup_dir +
+                            "\nٹیسٹ: " + (report.test_output or "کوئی آؤٹ پٹ نہیں"))
+                    self.after(0, lambda: output.insert("end", "\n\n" + view))
+                except Exception as exc:
+                    msg = str(exc)
+                    self.after(0, lambda: output.insert("end", "\n\nخرابی: " + msg))
+            threading.Thread(target=worker, daemon=True).start()
+        bar = tk.Frame(win, bg="#080b14")
+        bar.pack(fill="x", padx=14, pady=8)
+        ttk.Button(bar, text="1. Generate plan", command=propose).pack(side="left", padx=4)
+        ttk.Button(bar, text="2. Approve & apply", command=apply).pack(side="left", padx=4)
 
     def open_avatar_voice_center(self):
         if AvatarVoiceCenter is None:

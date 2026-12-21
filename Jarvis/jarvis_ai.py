@@ -1216,5 +1216,21 @@ class JarvisApp(tk.Tk):
             return
         AvatarVoiceCenter(self)
 
-if __name__=="__main__":
-    JarvisApp().mainloop()
+if __name__ == "__main__":
+    if "--avatar-viewer" in sys.argv:
+        try:
+            from king59.avatar.avatar_runtime import run_avatar_viewer
+            index = sys.argv.index("--avatar-viewer")
+            model_file = sys.argv[index + 1]
+            run_avatar_viewer(model_file)
+        except Exception as exc:
+            try:
+                root = tk.Tk()
+                root.withdraw()
+                messagebox.showerror("JARVIS 3D Avatar", str(exc))
+                root.destroy()
+            except Exception:
+                print("JARVIS 3D Avatar:", exc, file=sys.stderr)
+            raise SystemExit(1)
+    else:
+        JarvisApp().mainloop()

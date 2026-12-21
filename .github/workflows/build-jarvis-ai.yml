@@ -31,7 +31,7 @@ jobs:
       - name: Run automated unit tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Build standalone EXE
-        run: pyinstaller --noconfirm --clean --windowed --onefile --collect-submodules Jarvis.king59 --collect-all panda3d --collect-all panda3d_gltf --collect-all pygame --name "SHEHARYAR-JARVIS-AI-59-KING" Jarvis/jarvis_ai.py
+        run: pyinstaller --noconfirm --clean --windowed --onefile --collect-submodules king59 --collect-all panda3d --collect-all panda3d_gltf --collect-all pygame --name "SHEHARYAR-JARVIS-AI-59-KING" Jarvis/jarvis_ai.py
       - name: Package Windows ZIP
         shell: pwsh
         run: |

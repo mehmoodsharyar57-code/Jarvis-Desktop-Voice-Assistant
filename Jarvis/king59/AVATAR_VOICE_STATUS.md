@@ -19,3 +19,17 @@
 - Meshy, ElevenLabs, and cloud AI providers require user-supplied API credentials and may incur provider charges.
 
 Do not describe the remaining items above as complete until implemented and tested.
+
+## Additional work on branch `59king/full-self-development-avatar`
+
+- Added a guarded self-development engine that asks the configured AI model for a bounded JSON file-change proposal.
+- Added a separate approval step: proposal generation does not write files; the exact reviewed plan is passed to the apply step.
+- Apply creates a timestamped project backup, writes only allowed source/config file types inside the project, runs Python compile validation, and restores changed files if validation fails.
+- Added unit tests for path traversal protection, secret-file protection, preview-without-writing, approved apply, and rollback.
+- Added a Self Development panel to the main JARVIS UI with Generate Plan and Approve & Apply actions.
+
+## Still not complete
+
+- The self-development panel currently supports bounded Python/source-file plans and compile validation; it is not yet a full autonomous software engineer. It does not yet run a full test suite automatically, inspect screenshots/UI behavior, create a new release, or self-update the installed EXE.
+- Auto-rigging, real viseme lip-sync, expressive facial/eye animation, natural skeletal body animation, live speech-reactor synchronization, and reliable transparent draggable/resizable floating-avatar behavior remain unimplemented.
+- These features must not be marked complete until their actual provider integrations, runtime behavior, and Windows tests are in place.

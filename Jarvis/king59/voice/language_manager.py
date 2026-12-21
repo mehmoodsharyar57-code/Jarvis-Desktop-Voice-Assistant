@@ -18,7 +18,7 @@ class Language:
 
 LANGUAGES = {
     "ur": Language("ur", "Urdu", "ur-PK", "ur"),
-    "pa": Language("pa", "Punjabi", "pa-IN", "pa"),
+    "pa": Language("pa", "Punjabi", "pa-PK", "pa"),
     "en": Language("en", "English", "en-US", "en"),
     "hi": Language("hi", "Hindi", "hi-IN", "hi"),
     "ar": Language("ar", "Arabic", "ar-SA", "ar"),

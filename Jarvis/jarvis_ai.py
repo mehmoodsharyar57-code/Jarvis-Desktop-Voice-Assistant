@@ -18,6 +18,10 @@ try:
     from plugin_hub import PluginHubWindow
 except Exception:
     PluginHubWindow = None
+try:
+    from king59.ui.avatar_voice_center import AvatarVoiceCenter
+except Exception:
+    AvatarVoiceCenter = None
 from datetime import datetime
 
 try:
@@ -125,7 +129,7 @@ class JarvisApp(tk.Tk):
         left.grid(row=0,column=0,sticky="nsew",padx=(0,10))
         tk.Label(left,text="59 KING CONTROL",bg="#0c080a",fg=gold,font=("Segoe UI",12,"bold")).pack(anchor="w",padx=16,pady=(18,12))
         nav_items=[("⌂","Home",lambda:self.refresh_health()),("♬","AI Chat",lambda:self.command_entry.focus_set()),
-                   ("♩","Voice Assistant",self.listen_voice),("♧","AI Connections",self.open_settings),
+                   ("♩","Voice Assistant",self.listen_voice),("♙","Avatar & Voice Studio",self.open_avatar_voice_center),("♧","AI Connections",self.open_settings),
                    ("⬡","Plugins",self.open_plugin_store),("▧","Media",lambda:self.open_url("https://www.youtube.com")),
                    ("⚒","Tools",self.code_lab),("▣","Advanced Control Center",self.open_advanced_control_center),("?","Help",lambda:self.say("میں حاضر ہوں۔ نیچے کمانڈ باکس میں اپنا حکم لکھیں۔"))]
         for ico,label,cmd in nav_items:
@@ -1204,6 +1208,13 @@ class JarvisApp(tk.Tk):
         elif action:
             reply += " (ماؤس/کی بورڈ کنٹرول دستیاب نہیں۔)"
         self.say(reply)
+
+
+    def open_avatar_voice_center(self):
+        if AvatarVoiceCenter is None:
+            messagebox.showerror("Avatar & Voice", "Avatar/Voice module could not be loaded.")
+            return
+        AvatarVoiceCenter(self)
 
 if __name__=="__main__":
     JarvisApp().mainloop()

@@ -65,69 +65,67 @@ class SelfDevelopmentEngine:
                 raise ValueError("Every file path and content must be text.")
         return plan
 
-    def develop(self, request: str, router, *, approved: bool = False,
-                test_command: list[str] | None = None) -> DevelopmentReport:
+    def propose(self, request: str, router) -> dict:
+        """Generate a bounded proposal without changing any project file."""
         if not request.strip():
             raise ValueError("Please describe the change you want.")
         inventory = []
         for path in self.root.rglob("*.py"):
             if any(part in DENIED_PARTS for part in path.parts):
                 continue
-            try:
-                inventory.append(str(path.relative_to(self.root)))
-            except ValueError:
-                pass
+            inventory.append(str(path.relative_to(self.root)))
         prompt = (
             "You are the JARVIS self-development coding agent. Return ONLY valid JSON: "
-            '{"summary":"...","files":{"relative/path.py":"complete new file content"}}. '
-            "Only include files necessary for the requested change. Preserve existing "
-            "features and public interfaces. Never include secrets. Use safe, testable "
-            "Python. Do not claim tests were run.\n"
-            f"Project Python files (inventory): {inventory[:180]}\n"
-            f"User change request: {request}"
+            '{"summary":"...","files":{"relative/path.py":"complete file content"}}. '
+            "Preserve existing features and interfaces. Never write secrets or files "
+            "outside the project. Keep changes minimal and testable.\n"
+            f"Project Python files: {inventory[:180]}\nUser request: {request}"
         )
-        response = router.chat(prompt, [], allow_offline=False)
-        plan = self._parse_plan(response.text)
-        targets = {name: self._safe_path(name) for name in plan["files"]}
-        if not approved:
-            return DevelopmentReport(
-                "approval_required",
-                str(plan.get("summary", "Proposed source changes are ready for review.")),
-                list(targets),
-            )
+        plan = self._parse_plan(router.chat(prompt, [], allow_offline=False).text)
+        for name in plan["files"]:
+            self._safe_path(name)
+        return plan
 
-        backup = self.root / ".jarvis_backups" / time.strftime("%Y%m%d-%H%M%S")
+    def apply_plan(self, plan: dict, *, approved: bool = False,
+                   test_command: list[str] | None = None) -> DevelopmentReport:
+        """Apply the exact reviewed plan only after approval, then test or rollback."""
+        if not approved:
+            return DevelopmentReport("approval_required",
+                str(plan.get("summary", "Review required.")), list(plan.get("files", {})))
+        if not isinstance(plan, dict) or not isinstance(plan.get("files"), dict):
+            raise ValueError("Invalid development plan.")
+        targets = {name: self._safe_path(name) for name in plan["files"]}
+        if not targets or len(targets) > 20:
+            raise ValueError("Plan must contain 1–20 source files.")
+        backup = self.root / ".jarvis_backups" / time.strftime("%Y%m%d-%H%M%S-%f")
         backup.mkdir(parents=True, exist_ok=False)
-        existed: dict[str, bool] = {}
+        existed = {}
         for name, target in targets.items():
             existed[name] = target.exists()
             if target.exists():
                 saved = backup / name
                 saved.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(target, saved)
-
         try:
             for name, target in targets.items():
+                body = plan["files"][name]
+                if not isinstance(body, str):
+                    raise ValueError("File contents must be text.")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 temp = target.with_suffix(target.suffix + ".jarvis-tmp")
-                temp.write_text(plan["files"][name], encoding="utf-8")
+                temp.write_text(body, encoding="utf-8")
                 temp.replace(target)
-
             command = test_command or [
                 sys.executable, "-m", "compileall", "-q",
                 str(self.root / "Jarvis"), str(self.root / "tests")
             ]
             check = subprocess.run(command, cwd=self.root, capture_output=True,
-                                   text=True, timeout=300, check=False)
+                text=True, timeout=300, check=False)
             output = (check.stdout + "\n" + check.stderr).strip()[-12000:]
-            if check.returncode != 0:
-                raise RuntimeError("Validation failed; restoring backup. " + output)
-
-            return DevelopmentReport(
-                "applied",
-                str(plan.get("summary", "Changes installed and compile validation passed.")),
-                list(targets), str(backup), output,
-            )
+            if check.returncode:
+                raise RuntimeError("Validation failed: " + output)
+            return DevelopmentReport("applied", str(plan.get("summary", "Applied.")),
+                list(targets), str(backup), output)
         except Exception as exc:
             for name, target in targets.items():
                 if existed[name]:
@@ -137,7 +135,6 @@ class SelfDevelopmentEngine:
                         shutil.copy2(saved, target)
                 else:
                     target.unlink(missing_ok=True)
-            return DevelopmentReport(
-                "rolled_back", f"Change failed and was rolled back: {exc}",
-                list(targets), str(backup), str(exc),
-            )
+            return DevelopmentReport("rolled_back",
+                f"Change failed and was rolled back: {exc}", list(targets),
+                str(backup), str(exc))

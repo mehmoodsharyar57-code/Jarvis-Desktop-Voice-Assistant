@@ -1247,7 +1247,7 @@ class JarvisApp(tk.Tk):
             def worker():
                 try:
                     cfg = ProviderConfig(
-                        name=self.settings.get("provider", "openai").lower().replace(" / chatgpt", ""),
+                        name={"openai / chatgpt": "openai", "google gemini": "gemini", "chatgpt": "openai"}.get(self.settings.get("provider", "openai").lower(), self.settings.get("provider", "openai").lower()),
                         model=self.settings.get("model", ""),
                         api_key=self.settings.get("api_key", ""),
                         base_url=self.settings.get("base_url", ""),
